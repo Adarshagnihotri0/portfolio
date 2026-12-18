@@ -12,15 +12,24 @@ try { film = makeFilm($('#film')); } catch (e) { console.warn('3D is off:', e.me
 
 /* ---------- one loop: smooth scroll, then the film, then the words ---------- */
 const lenis = still || touch || !film ? null : new Lenis({ autoRaf: false, lerp: .09, wheelMultiplier: .9, syncTouch: false });
-const ch = [['#top', 0, .75], ['#bhavishya', .75, 2.1], ['#shield', 2.1, 2.68], ['#mac', 2.68, 4.68], ['#demo', 4.68, S(3.95)], ['#hopper', S(3.95), END]].map(([s, a, b]) => ({ el: $(s), a, b, top: 0, h: 0 }));
+const ch = [['#top', 0, .75], ['#bhavishya', .75, 2.1], ['#shield', 2.1, 2.68], ['#mac', 2.68, 4.68], ['#demo', 4.68, S(3.95)], ['#hopper', S(3.95), S(5.35)]].map(([s, a, b]) => ({ el: $(s), a, b, top: 0, h: 0 }));
 const say = { top: $('#top .foot'), bhavishya: $('#bhavishya .say'), demo: $('#demo .say'), hopper: $('#hopper .say') };
 const beats = $$('#beats .beat').map(el => ({ el, a: +el.dataset.a, b: +el.dataset.b, i: -1, j: -1, o: -1, live: false }));
 const navA = $$('header nav a'), bar = $('header nav .bar'), cue = $('.cue');
 let watchTop = 1e9, meTop = 1e9, vh = innerHeight, tryTop = 1e9;
+/* the video row: on wide screens the section is pinned and scrolling travels along it */
+const track = $('#track'), cards = $$('#track .clip'), narrow = matchMedia('(max-width:900px),(max-aspect-ratio:19/20)');
+const reel = { shift: 0, h: 0, mid: [], on: -1, x: -1 };
+function measureReel() {
+  const sec = $('#watch');
+  if (narrow.matches) { sec.style.height = ''; reel.shift = 0; }
+  else { reel.shift = Math.max(0, track.scrollWidth - innerWidth); const h = Math.round(innerHeight * 1.25 + reel.shift * 1.15); if (sec._h !== h) { sec._h = h; sec.style.height = h + 'px'; } }
+  reel.mid = cards.map(c => c.offsetLeft + c.offsetWidth / 2);
+}
 function measure() {
-  vh = innerHeight;
+  vh = innerHeight; measureReel();
   for (const c of ch) { c.top = c.el.offsetTop; c.h = c.el.offsetHeight; }
-  watchTop = $('#watch').offsetTop; meTop = $('#me').offsetTop; tryTop = $('#try').offsetTop;
+  watchTop = $('#watch').offsetTop; reel.h = $('#watch').offsetHeight; meTop = $('#me').offsetTop; tryTop = $('#try').offsetTop;
   lastNav = -2;
 }
 measure(); addEventListener('resize', () => { measure(); lenis && lenis.resize(); }); addEventListener('load', measure);
@@ -64,7 +73,31 @@ function chrome(y, T) {
   const light = y > meTop - 50; if (light !== root._light) { root._light = light; document.body.classList.toggle('light', light); }
 }
 
-let lastY = -1, py = 999;
+let lastY = -1, py = 999, still2 = 0;
+const countB = $('#watch .count b'), prog = $('#watch .prog');
+function pickCard(i) {
+  if (i === reel.on) return; reel.on = i; countB.textContent = String(i + 1).padStart(2, '0');
+  cards.forEach((c, k) => {
+    const v = c.querySelector('video'), near = Math.abs(k - i) <= 1; c.classList.toggle('on', k === i);
+    if (near && !v.src) { v.src = M(v.dataset.src); v.preload = 'auto'; }
+    if (k === i && !still) v.play().catch(() => { }); else v.pause();
+  });
+}
+function reelFrame(y) {
+  if (narrow.matches) return;
+  const p = reel.shift ? clamp((y - watchTop) / Math.max(1, reel.h - vh)) : 0, x = Math.round(p * reel.shift * 10) / 10;
+  if (x !== reel.x) { reel.x = x; track.style.transform = `translate3d(${-x}px,0,0)`; prog.style.setProperty('--p', p.toFixed(4)); }
+  if (y > watchTop - vh && y < watchTop + reel.h) { const c = innerWidth / 2 + x; let b = 0; reel.mid.forEach((m, k) => { if (Math.abs(m - c) < Math.abs(reel.mid[b] - c)) b = k; }); pickCard(b); }
+  else if (reel.on >= 0) { cards[reel.on].querySelector('video').pause(); reel.on = -1; }
+}
+track.addEventListener('scroll', () => { const c = track.scrollLeft + track.clientWidth / 2; let b = 0; reel.mid.forEach((m, k) => { if (Math.abs(m - c) < Math.abs(reel.mid[b] - c)) b = k; }); pickCard(b); }, { passive: true });
+const toCard = i => {
+  i = (i + cards.length) % cards.length;
+  if (narrow.matches) { track.scrollTo({ left: cards[i].offsetLeft - parseFloat(getComputedStyle(track).paddingLeft), behavior: still ? 'auto' : 'smooth' }); return; }
+  const p = clamp((reel.mid[i] - innerWidth / 2) / reel.shift), y = watchTop + p * (reel.h - vh);
+  lenis ? lenis.scrollTo(y, { duration: 1.1 }) : scrollTo({ top: y, behavior: still ? 'auto' : 'smooth' });
+};
+$('#rprev').onclick = () => toCard(Math.max(0, reel.on) - 1); $('#rnext').onclick = () => toCard(Math.max(0, reel.on) + 1);
 addEventListener('pointermove', e => { py = e.clientY; }, { passive: true });
 const head = $('header');
 function loop(time) {
@@ -73,7 +106,9 @@ function loop(time) {
   const y = lenis ? lenis.scroll : scrollY;
   const T = filmT(y);
   if (film) { const on = y < watchTop; film.run(on); if (on) film.frame(time, T); }
-  if (y !== lastY || film) { words(film ? film.t : T); chrome(y, film ? film.t : T); lastY = y; }
+  /* while the page moves, cards under a resting cursor must not react */
+  if (Math.abs(y - lastY) > .5) { if (!root._sc) { root._sc = 1; root.classList.add('scrolling'); } still2 = time; } else if (root._sc && time - still2 > 180) { root._sc = 0; root.classList.remove('scrolling'); }
+  if (y !== lastY || film) { words(film ? film.t : T); chrome(y, film ? film.t : T); reelFrame(y); lastY = y; }
   /* the menu steps out of the way while the Mac screen fills the window; it comes back near the top edge or with the keyboard */
   if (film) { const ft = film.t, q = ft > 2.82 && ft < 4.55 && py > 110 && !head.contains(document.activeElement); if (q !== root._q) { root._q = q; root.classList.toggle('quiet', q); } }
 }
@@ -98,7 +133,7 @@ function go(y) {
   }, 320);
 }
 const land = { '#bhavishya': .9, '#shield': 2.45, '#hopper': S(4.17) };
-const toT = v => { const c = ch.find(c => v >= c.a && v <= c.b); return c.top + (v - c.a) / (c.b - c.a) * c.h; };
+const toT = v => { const c = ch.find(c => v >= c.a && v <= c.b); return c ? c.top + (v - c.a) / (c.b - c.a) * c.h : watchTop; };
 $$('a[href^="#"]').forEach(a => a.addEventListener('click', e => {
   const id = a.getAttribute('href'), el = $(id); if (!el) return; e.preventDefault();
   go(film && land[id] ? toT(land[id]) : el.offsetTop); history.replaceState(null, '', id === '#top' ? location.pathname : id);
@@ -110,12 +145,6 @@ if (land[location.hash] && film) addEventListener('load', () => setTimeout(() =>
 
 /* ---------- Shield demo ---------- */
 guard({ caught: () => film && film.flash() });
-
-/* ---------- Hopper ---------- */
-const texts = ['I’m at the gate', 'No signal here', 'Come to row A']; let hi = 0;
-$('#hopsend').onclick = () => film && film.send(texts[hi++ % 3]);
-let apart = false;
-$('#far').onclick = e => { if (!film) return; apart = !apart; if (apart) film.spread(); else film.reset(); e.currentTarget.textContent = apart ? 'Bring them back' : 'Move them apart'; $('#hopsay').textContent = apart ? 'Now everyone is out of range. Try sending.' : 'Back in range. Try sending.'; sound.tick(); };
 
 /* ---------- sound, off until asked ---------- */
 $('#snd').onclick = e => { const on = sound.toggle(); e.currentTarget.setAttribute('aria-pressed', on); e.currentTarget.querySelector('.lbl').textContent = on ? 'Sound on' : 'Sound'; };
@@ -132,11 +161,10 @@ if (!touch && !still) for (const b of $$('.btn,.line,#snd')) {
 
 /* ---------- videos: moving previews, the card grows into the player ---------- */
 const dlg = $('#player'), big = $('#player video'), list = $$('.clip'); let cur = null;
-const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { const v = e.target; if (e.isIntersecting && !still) { if (!v.src) v.src = M(v.dataset.src); v.play().catch(() => { }); } else v.pause(); }), { threshold: .3 }) : null;
-$$('.clip video').forEach(v => { v.muted = true; io && io.observe(v); });
+$$('.clip video').forEach(v => { v.muted = true; });
 for (const c of list) {
   const v = c.querySelector('.v');
-  c.addEventListener('pointermove', e => { const r = v.getBoundingClientRect(); v.style.setProperty('--px', clamp(e.clientX - r.left, 30, r.width - 30) + 'px'); v.style.setProperty('--py', clamp(e.clientY - r.top, 30, r.height - 30) + 'px'); });
+  c.addEventListener('pointermove', e => { if (root._sc) return; const r = v.getBoundingClientRect(); v.style.setProperty('--px', clamp(e.clientX - r.left, 30, r.width - 30) + 'px'); v.style.setProperty('--py', clamp(e.clientY - r.top, 30, r.height - 30) + 'px'); });
   c.addEventListener('pointerleave', () => { v.style.removeProperty('--px'); v.style.removeProperty('--py'); });
 }
 function fill(b) {

@@ -96,33 +96,38 @@ export function makeFilm(canvas) {
   const backGlass = new MeshPhysicalMaterial({ color: '#1b1d22', roughness: .42, metalness: .2, clearcoat: 1, clearcoatRoughness: .12, envMapIntensity: 1.4 });
   const lensMat = new MeshPhysicalMaterial({ color: '#05070b', roughness: .05, clearcoat: 1, envMapIntensity: 2.5 });
 
-  /* video on a screen: two clips so one can fade into the next; f is a lit rectangle, everything else dims */
+  /* video on a screen: two clips so one can fade into the next; f is the sharp rectangle, everything else goes soft */
   const screenShader = (a) => new ShaderMaterial({
     uniforms: { a: { value: a }, b: { value: a }, m: { value: 1 }, f: { value: [.5, .5, .5, .5] }, amt: { value: 0 }, lift: { value: 1 } },
     vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `uniform sampler2D a,b;uniform float m,amt,lift;uniform vec4 f;varying vec2 v;
       void main(){vec3 c=mix(texture2D(a,v).rgb,texture2D(b,v).rgb,m);
-      vec2 d=max(abs(v-f.xy)-f.zw,0.)*vec2(1.6,1.);float k=smoothstep(0.,.07,length(d));
-      c*=mix(1.,.26,k*amt)*lift;gl_FragColor=vec4(c,1.);}`
+      vec2 d=max(abs(v-f.xy)-f.zw,0.)*vec2(1.6,1.);float k=smoothstep(0.,.07,length(d))*amt;
+      if(k>.001){vec3 s=mix(texture2D(a,v,3.4).rgb,texture2D(b,v,3.4).rgb,m);c=mix(c,s*.74,k);}
+      c*=lift;gl_FragColor=vec4(c,1.);}`
   });
   const video = (src, loop = true) => {
     const v = document.createElement('video'); v.muted = v.playsInline = true; v.setAttribute('playsinline', ''); v.loop = loop; v.preload = 'metadata'; v.crossOrigin = 'anonymous'; v.src = M(src);
     const t = new VideoTexture(v); t.generateMipmaps = true; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.anisotropy = ANISO; return { v, t };
   };
   /* one screen, a list of clips, play only what is on */
-  function deck(list, mat) {
+  function deck(list, mat, scrub = false) {
     let now = -1, warm = false; const u = mat.uniforms;
+    if (scrub) list.forEach(c => c.v.addEventListener('seeked', () => { c.t.needsUpdate = true; }));
     return {
       list, get now() { return now; },
       show(i) {
         if (i === now) return; const prev = now; now = i;
         u.a.value = prev < 0 ? list[i].t : list[prev].t; u.b.value = list[i].t; u.m.value = prev < 0 ? 1 : 0;
+        if (scrub) return;
         if (prev >= 0) { const o = list[prev].v; setTimeout(() => { if (list[now].v !== o) o.pause(); }, 600); }
         list[i].v.currentTime = 0; list[i].v.play().catch(() => { });
       },
+      /* k: 0..1 through the beat; the frame on screen follows the scroll, so nothing is missed */
+      seek(k) { if (now < 0) return; const v = list[now].v; if (!v.duration || v.seeking) return; const to = clamp(k) * (v.duration - .05); if (Math.abs(v.currentTime - to) > .03) v.currentTime = to; },
       step(dt) { if (u.m.value < 1) u.m.value = Math.min(1, u.m.value + dt * 3.2); },
-      wake() { if (now >= 0) list[now].v.play().catch(() => { }); },
-      again() { if (now >= 0) { list[now].v.currentTime = 0; list[now].v.play().catch(() => { }); } },
+      wake() { if (!scrub && now >= 0) list[now].v.play().catch(() => { }); },
+      again() { if (!scrub && now >= 0) { list[now].v.currentTime = 0; list[now].v.play().catch(() => { }); } },
       stop() { list.forEach(c => c.v.pause()); },
       warm() { if (!warm) { warm = true; list.forEach(c => { c.v.preload = 'auto'; }); } }
     };
@@ -161,7 +166,7 @@ export function makeFilm(canvas) {
   /* Bhavishya: scroll picks the moment, the recording plays at its own speed */
   const scrMat = screenShader(null);
   /* each recording plays once and rests on its last frame, so nothing visibly loops */
-  const phoneClips = deck(['s1', 's2', 's3', 's4'].map(n => video(n + '.mp4', false)), scrMat);
+  const phoneClips = deck(['s1', 's2', 's3', 's4'].map(n => video(n + '.mp4', false)), scrMat, true);
   phoneClips.list[0].v.preload = 'auto'; phoneClips.show(0);
   const glow = new Color();
   const hero = phone(scrMat, true), stand = new Group(); hero.position.set(0, .86, 0); hero.rotation.x = -.16;
@@ -171,7 +176,7 @@ export function makeFilm(canvas) {
 
   /* Hopper: a second phone on a stand, playing the real Hopper recording. It slides in after "Stay close" and out before the desk. */
   const hopMat = screenShader(null);
-  const hopClips = deck(['h1', 'h2', 'h3', 'h4'].map(n => video(n + '.mp4', false)), hopMat);
+  const hopClips = deck(['h1', 'h2', 'h3', 'h4'].map(n => video(n + '.mp4', false)), hopMat, true);
   const hp2 = phone(hopMat, true), stand2 = stand.clone(); hp2.position.set(0, .86, 0); hp2.rotation.x = -.16;
   const P2 = new Group(); P2.add(hp2, stand2); P2.position.set(7, 0, 3); P2.visible = false; scene.add(P2);
 
@@ -284,14 +289,14 @@ export function makeFilm(canvas) {
     { t: 0, p: V(0, .98, 8.4), l: V(0, .9, 0), s: 'hero' },
     { t: .5, p: V(0, 1.0, 8.0), l: V(0, .9, 0), s: 'hero' },
     { t: .99, p: V(0, 1.0, 7.5), l: V(0, .9, 0), s: 'hero' },
-    { t: 1.13, p: V(-.12, .74, 2.25), l: V(.02, .66, 0), s: .065 },
-    { t: 1.26, p: V(-.06, .74, 2.15), l: V(.02, .66, 0), s: .065 },
-    { t: 1.33, p: V(.1, .78, 2.12), l: V(.02, .7, 0), s: -.065 },
-    { t: 1.42, p: V(.14, .78, 2.07), l: V(.02, .7, 0), s: -.065 },
-    { t: 1.49, p: V(-.14, 1.05, 2.75), l: V(.0, .98, 0), s: .065 },
-    { t: 1.65, p: V(-.1, 1.1, 2.55), l: V(.0, 1.06, 0), s: .065 },
-    { t: 1.71, p: V(.12, 1.02, 2.15), l: V(.02, .96, 0), s: -.065 },
-    { t: 1.88, p: V(.08, 1.02, 2.08), l: V(.02, .96, 0), s: -.065 },
+    { t: 1.13, p: V(-0.12, 1.0, 4.0), l: V(0, .86, 0), s: .09 },
+    { t: 1.26, p: V(-0.12, 1.0, 3.86), l: V(0, .86, 0), s: .09 },
+    { t: 1.33, p: V(0.12, 1.0, 4.0), l: V(0, .86, 0), s: -.09 },
+    { t: 1.42, p: V(0.12, 1.0, 3.86), l: V(0, .86, 0), s: -.09 },
+    { t: 1.49, p: V(-0.12, 1.02, 4.0), l: V(0, .86, 0), s: .09 },
+    { t: 1.65, p: V(-0.12, 1.02, 3.86), l: V(0, .86, 0), s: .09 },
+    { t: 1.71, p: V(0.12, 1.0, 4.0), l: V(0, .86, 0), s: -.09 },
+    { t: 1.88, p: V(0.12, 1.0, 3.86), l: V(0, .86, 0), s: -.09 },
     { t: 2.1, p: V(1.6, 1.4, 6.4), l: V(1.8, .95, 0), s: 0 },
     { t: 2.34, p: V(4.5, 1.7, 8.7), l: V(4.6, 1.42, -.3), s: 0 },
     { t: 2.6, p: V(4.6, 1.65, 8.2), l: V(4.6, 1.42, -.3), s: 0 },
@@ -304,18 +309,18 @@ export function makeFilm(canvas) {
     { t: S(3.5), p: V(4.1, 1.36, 4.75), l: V(4.64, .96, -.3), s: .19 },
     { t: S(4.0), p: V(.4, 1.9, 11.4), l: V(0, 2.1, 0), s: 0 },
     { t: S(4.55), p: V(0, 1.9, 10.9), l: V(0, 1.9, 0), s: 0 },
-    { t: HOP0 + .16, p: V(0, 1.15, 6.6), l: V(0, .92, 3), s: 0 },
-    { t: HOP0 + .28, p: V(-.12, .74, 5.25), l: V(.02, .66, 3), s: .065 },
-    { t: HOP0 + .44, p: V(-.06, .74, 5.15), l: V(.02, .66, 3), s: .065 },
-    { t: HOP0 + .52, p: V(.1, .78, 5.12), l: V(.02, .7, 3), s: -.065 },
-    { t: HOP0 + .68, p: V(.14, .78, 5.07), l: V(.02, .7, 3), s: -.065 },
-    { t: HOP0 + .76, p: V(-.14, 1.05, 5.75), l: V(0, .98, 3), s: .065 },
-    { t: HOP0 + .96, p: V(-.1, 1.1, 5.55), l: V(0, 1.06, 3), s: .065 },
-    { t: HOP0 + 1.04, p: V(.12, 1.02, 5.15), l: V(.02, .96, 3), s: -.065 },
-    { t: HOP0 + 1.24, p: V(.08, 1.02, 5.08), l: V(.02, .96, 3), s: -.065 },
-    { t: HOP0 + 1.42, p: V(0, 2.4, 8.8), l: V(0, .6, 3.6), s: 0 },
-    { t: S(4.8), p: V(0, 5.55, 7.75), l: V(0, 0, 4.12), s: .17 },
-    { t: S(6), p: V(0, 5.35, 7.65), l: V(0, 0, 4.12), s: .17 }
+    { t: HOP0 + .16, p: V(0, 1.15, 7.2), l: V(0, .9, 3), s: 0 },
+    { t: HOP0 + .28, p: V(-0.12, 1.0, 7.0), l: V(0, .86, 3), s: .09 },
+    { t: HOP0 + .44, p: V(-0.12, 1.0, 6.86), l: V(0, .86, 3), s: .09 },
+    { t: HOP0 + .52, p: V(0.12, 1.0, 7.0), l: V(0, .86, 3), s: -.09 },
+    { t: HOP0 + .68, p: V(0.12, 1.0, 6.86), l: V(0, .86, 3), s: -.09 },
+    { t: HOP0 + .76, p: V(-0.12, 1.02, 7.0), l: V(0, .86, 3), s: .09 },
+    { t: HOP0 + .96, p: V(-0.12, 1.02, 6.86), l: V(0, .86, 3), s: .09 },
+    { t: HOP0 + 1.04, p: V(0.12, 1.0, 7.0), l: V(0, .86, 3), s: -.09 },
+    { t: HOP0 + 1.24, p: V(0.12, 1.0, 6.86), l: V(0, .86, 3), s: -.09 },
+    { t: HOP0 + 1.42, p: V(-.7, 1.22, 6.55), l: V(.3, .9, 3), s: .12 },
+    { t: S(4.8), p: V(-1.05, 1.3, 6.75), l: V(.42, .92, 3), s: .2 },
+    { t: S(6), p: V(-1.2, 1.36, 7.05), l: V(.42, .92, 3), s: .2 }
   ];
   const kc2 = f => curve(keys.map(k => [k.t, f(k)]));
   const cx = kc2(k => k.p.x), cy = kc2(k => k.p.y), cz = kc2(k => k.p.z), lx = kc2(k => k.l.x), ly = kc2(k => k.l.y), lz = kc2(k => k.l.z), cs = kc2(k => k.s === 'hero' ? 0 : k.s), cw = kc2(k => k.s === 'hero' ? 1 : 0);
@@ -356,8 +361,8 @@ export function makeFilm(canvas) {
     { const gs = SAY.filter(q => q.k === 'gap'); let mid = gs[0].mid; for (let j = 0; j < gs.length - 1; j++) if (o > gs[j].b) mid = MathUtils.lerp(gs[j].mid, gs[j + 1].mid, ease(clamp((o - gs[j].b) / (gs[j + 1].a - gs[j].b)))); heroShift = mid / (2 * (pos.z + .55) * .268 * A0) * -1; }
     let vy = 0;
     if (tall) {
-      const z = o < .97 ? 1 : o < 2 ? 1 + 1.45 * clamp((o - .97) / .14) : o < 2.2 ? 2.45 - .9 * clamp((o - 2) / .2) : o < 2.6 ? 1.7 : o < 2.82 ? 1.7 + .05 * (o - 2.6) / .22 : o < 4.55 ? 1.75 - .75 * clamp((o - 3.7) / .3) : 1 + 1.35 * clamp((o - 4.55) / .25);
-      pos.sub(tgt).multiplyScalar(lerp(z, 2.45, hw)).add(tgt);
+      const z = o < .97 ? 1 : o < 2 ? 1 + .25 * clamp((o - .97) / .14) : o < 2.2 ? 1.25 + .3 * clamp((o - 2) / .2) : o < 2.6 ? 1.7 : o < 2.82 ? 1.7 + .05 * (o - 2.6) / .22 : o < 4.55 ? 1.75 - .75 * clamp((o - 3.7) / .3) : 1 + 1.35 * clamp((o - 4.55) / .25);
+      pos.sub(tgt).multiplyScalar(lerp(z, 1.25, hw)).add(tgt);
       vy = o < 1.12 ? -.1 + .03 * clamp((o - .99) / .13) : o < 2 ? -.07 : o < 2.6 ? -.08 : o < 2.82 ? -.08 + .25 * (o - 2.6) / .22 : o < 3.7 ? .17 : o < 4.55 ? .17 - .27 * clamp((o - 3.7) / .3) : -.1 + .34 * clamp((o - 4.55) / .25);
       vy = lerp(vy, -.07, hw);
       if (mw > 0) { // phones: the lit part of the screen fills the width, words go above and below
@@ -372,16 +377,16 @@ export function makeFilm(canvas) {
     camera.position.copy(pos); camera.lookAt(tgt);
     if (tall) camera.setViewOffset(W, HH, 0, HH * vy, W, HH); else camera.setViewOffset(W, HH, -W * s, 0, W, HH);
 
-    const open0 = still ? 1 : ease(clamp((clock - Math.max(fontsAt, ready + 1.05)) / 1.1)) * (ready ? 1 : 0);
+    const oq = clamp((clock - Math.max(fontsAt, ready + 1.1)) / 2.1), open0 = still ? 1 : (1 - Math.pow(1 - oq, 4)) * (ready ? 1 : 0);
     SAY.forEach((q, i) => {
-      const m = (i ? ease(clamp((o - q.a + .055) / .055)) : open0) * ease(clamp((q.b + .05 - o) / .05)), on = m > .002 && !tall && !override;
-      q.t.forEach((w, j) => { w.m.visible = on; if (w.r) { w.r.visible = on; w.r.material.uniforms.o.value = .13; } if (!on) return; const u = w.m.material.uniforms; if (q.k === 'gap') u.sx.value = (j ? m - 1 : 1 - m) * u.k.value; else u.sy.value = clamp(m * 1.35 - j * .35) - 1; if (w.r) { w.r.scale.copy(w.m.scale); w.r.position.copy(w.m.position); } });
+      const m = (i ? ease(clamp((o - q.a + .06) / .06)) : open0) * ease(clamp((q.b + .05 - o) / .05)), on = m > .002 && !tall && !override, fade = Math.pow(m, .8);
+      q.t.forEach((w, j) => { w.m.visible = on; if (w.r) { w.r.visible = on; w.r.material.uniforms.o.value = .13 * fade; } if (!on) return; const u = w.m.material.uniforms; u.o.value = fade; if (q.k === 'gap') u.sx.value = (j ? m - 1 : 1 - m) * u.k.value; else u.sy.value = clamp(m * 1.35 - j * .35) - 1; if (w.r) { w.r.scale.copy(w.m.scale); w.r.position.copy(w.m.position); } });
     });
 
     const open = ease(clamp((o - 2.12) / .36)); hinge.rotation.x = MathUtils.lerp(Math.PI / 2, -.2, open); uHinge.rotation.x = hinge.rotation.x;
-    const away = -7 * ease(clamp((o - 1.95) / .45)); A.position.x = uA.position.x = away; H.visible = o > 4.56;
+    const away = -7 * ease(clamp((o - 1.95) / .45)); A.position.x = uA.position.x = away; H.visible = false;
     L.position.x = uL.position.x = 4.6 + 8 * ease(clamp((o - 3.72) / .33));
-    const pin = ramp(t, HOP0, HOP0 + .15), pout = ramp(t, HOP1 - .26, HOP1 - .02); P2.position.x = uP.position.x = 7 * (1 - pin) - 7 * pout; P2.visible = uP.visible = t > HOP0 - .005 && t < HOP1 + .005;
+    const pin = ramp(t, HOP0, HOP0 + .15), pout = 0; P2.position.x = uP.position.x = 7 * (1 - pin) - 7 * pout; P2.visible = uP.visible = t > HOP0 - .005;
     A.visible = uA.visible = o < 2.4 || !!override; L.visible = uL.visible = (o > 1.8 && o < 4.1) || !!override;
     return o;
   }
@@ -418,12 +423,14 @@ export function makeFilm(canvas) {
     const want = power === null ? (o > 4.06 ? 1 : 0) : power ? 0 : 1; const c0 = cut;
     if (intro < 1) cut = 1 - intro; else cut += clamp(want - cut, -dt * .9, dt * .7);
     if ((c0 > .5) !== (cut > .5) && intro >= 1) sound.power(cut < .5);
-    if (o >= 1.02 && lastO < 1.02) phoneClips.again(); lastO = o;
-    { const p = clamp((o - 1.02) / .78); if (o < 2.3) { phoneClips.show(p < .357 ? 0 : p < .548 ? 1 : p < .833 ? 2 : 3); } phoneClips.step(dt); }
+    /* each recording runs across its beat as you scroll: [start, end] in film time */
+    if (o < 2.3) { const W = [[1.0, 1.29], [1.31, 1.45], [1.47, 1.665], [1.69, 1.93]], i = o < 1.3 ? 0 : o < 1.46 ? 1 : o < 1.68 ? 2 : 3; phoneClips.show(i); phoneClips.seek((o - W[i][0]) / (W[i][1] - W[i][0])); }
+    phoneClips.step(dt); lastO = o;
     { if (o > 1.9 && o < 4.1) { macClips.show(t < 3.5 ? 0 : t < 3.84 ? 1 : t < 4.19 ? 2 : 0); macClips.step(dt); } else if (macClips.now >= 0 && !macClips.list[macClips.now].v.paused) macClips.stop(); }
     if (o > 1.5) macClips.warm();
-    if (t > HOP0 - .1 && t < HOP1 + .1) { const k = t - HOP0; hopClips.show(k < .48 ? 0 : k < .725 ? 1 : k < 1.005 ? 2 : 3); hopClips.step(dt); } else if (hopClips.now >= 0 && !hopClips.list[hopClips.now].v.paused) hopClips.stop();
+    if (t > HOP0 - .1) { const k = t - HOP0, W = [[.2, .47], [.49, .715], [.735, .995], [1.015, 1.28]], i = k < .48 ? 0 : k < .725 ? 1 : k < 1.005 ? 2 : 3; hopClips.show(i); hopClips.seek((k - W[i][0]) / (W[i][1] - W[i][0])); hopClips.step(dt); }
     if (o > 3.9) hopClips.warm();
+    if (o > .3) phoneClips.warm();
     cityMat.uniforms.time.value = clock; glow.setHSL((.82 + .26 * Math.sin(clock * .5)) % 1, .6, .62);
     if (sending) {
       const s = sending; s.t += dt * 1.1; const a = hp[s.p[s.k]].position, b = hp[s.p[s.k + 1]].position, k = ease(clamp(s.t)); pulse.position.lerpVectors(a, b, k); pulse.position.y = .12 + Math.sin(k * Math.PI) * .28;
@@ -445,7 +452,7 @@ export function makeFilm(canvas) {
     const fl = Math.exp(-(clock - flashAt) * 3.2) * (clock - flashAt < 3 ? 1 : 0);
     {
       key.intensity = (18 + 50 * lit) * lerp(1, .3, dk) * intro; rim.intensity = (3 + 8 * lit) * lerp(1, .5, dk); scene.environmentIntensity = (.15 + .8 * lit) * lerp(1, .45, dk) * (.3 + .7 * intro); amb.intensity = .4 * lerp(1, .55, dk);
-      const inHop = ramp(t, HOP0, HOP0 + .1) * (1 - ramp(t, HOP1 - .2, HOP1)); spill.position.z = inHop > 0 ? 3.75 : .75; spill.color.copy(glow); spill.intensity = Math.max(2.6 * clamp((2.3 - o) / .25), 2.4 * inHop) * intro; lamp.intensity = cut * 5 * Math.max(clamp((o - 4.5) / .25), .7 * inHop);
+      const inHop = ramp(t, HOP0, HOP0 + .1); spill.position.z = inHop > 0 ? 3.75 : .75; spill.color.copy(glow); spill.intensity = Math.max(2.6 * clamp((2.3 - o) / .25), 2.4 * inHop) * intro; lamp.intensity = cut * 3.5 * Math.max(clamp((o - 4.5) / .25), inHop);
       const open = ease(clamp((o - 2.12) / .36)); ll.intensity = open * (2.4 + 2.2 * dk + 9 * fl) * clamp((3.95 - o) / .2); ll.color.setRGB(lerp(.56, 1, fl), lerp(.85, .55, fl), lerp(1, .3, fl));
       side.intensity = 26 * dk * clamp((4.1 - o) / .2) * open;
       deskMat.opacity = .6 + .12 * dk;
