@@ -1,4 +1,4 @@
-/* Rain on glass and a far-off city, made in the browser. Off until someone asks for it. */
+/* A far-off city hum and the small interface sounds, made in the browser. Off until someone asks for it. */
 let ctx, master, city, on = false;
 
 function noise(seconds, brown) {
@@ -16,13 +16,8 @@ const gain = v => { const g = ctx.createGain(); g.gain.value = v; return g; };
 function build() {
   ctx = new (window.AudioContext || window.webkitAudioContext)();
   master = gain(0); master.connect(ctx.destination);
-  const rain = noise(7), r1 = filter('highpass', 500), r2 = filter('lowpass', 3600, .3), rg = gain(.05);
-  rain.connect(r1).connect(r2).connect(rg).connect(master); rain.start();
-  const patter = noise(5), p1 = filter('bandpass', 1500, .9), pg = gain(.03), lfo = ctx.createOscillator(), lg = gain(.012);
-  patter.connect(p1).connect(pg).connect(master); patter.start(); lfo.frequency.value = .13; lfo.connect(lg).connect(pg.gain); lfo.start();
   const far = noise(9, true), f1 = filter('lowpass', 240); city = gain(.34);
   far.connect(f1).connect(city).connect(master); far.start();
-  (function drip() { if (on) blip(900 + Math.random() * 1500, .05, .012 + Math.random() * .014); setTimeout(drip, 120 + Math.random() * 520); })();
 }
 function blip(f, len, vol, to = f * .7) {
   if (!on || !ctx) return; const o = ctx.createOscillator(), g = gain(0), t = ctx.currentTime, p = ctx.createStereoPanner ? ctx.createStereoPanner() : gain(1);

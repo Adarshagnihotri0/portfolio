@@ -30,14 +30,34 @@ export function makeFilm(canvas) {
     vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `uniform sampler2D on,off,wipe;uniform float cut,dim,time,soft,rain,mist;varying vec2 v;
       vec3 h3(vec2 p){return fract(sin(vec3(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3)),dot(p,vec2(419.2,371.9))))*43758.5453);}
-      /* one layer of drops: xy bends the view, z is the drop, w is the light caught on its edge */
-      vec4 drop(vec2 P,float sc,float slide,float dens){
-        vec2 q=P*sc; float col=floor(q.x); q.y+=time*slide*(.4+fract(sin(col*91.7)*437.1));
-        vec2 id=floor(q),f=fract(q)-.5; vec3 h=h3(id); if(h.z<dens)return vec4(0.);
-        vec2 c=(h.xy-.5)*.46; float r=mix(.1,.27,fract(h.z*7.31));
-        vec2 d=(f-c)/r; d.y*=1.12; float l=length(d); float m=1.-smoothstep(.82,1.,l);
-        float hl=smoothstep(.45,.95,l)*pow(max(0.,dot(d/(l+1e-4),vec2(-.45,.89))),3.);
-        return vec4(d*r/sc,m,hl*m);
+      /* beads that sit on the glass. Each is reborn now and then, as new rain lands. n: where on the bead (unit disc), z: mask, w: bead size */
+      vec4 bead(vec2 P,float sc,float seed,float dens){
+        vec2 q=P*sc+seed; vec2 id=floor(q),f=fract(q)-.5; vec3 h=h3(id+seed*1.7); if(h.z<dens)return vec4(0.);
+        float life=fract(time*.03*(.4+h.x)+h.y*7.); float g=smoothstep(0.,.015,life)*(1.-smoothstep(.9,1.,life));
+        vec2 c=(h.xy-.5)*.44; float r=mix(.13,.32,fract(h.z*13.7))*g; if(r<.01)return vec4(0.);
+        vec2 d=(f-c)/r; d.y*=d.y>0.?1.18:.9; float l=length(d);
+        return vec4(d,1.-smoothstep(.82,1.,l),r/sc);
+      }
+      /* the path a running drop takes: it wanders a little, the same way each time down */
+      float lane(float y,vec3 h,float x0){return x0+.16*sin(y*1.3+h.y*6.3)+.07*sin(y*3.7+h.z*9.1)+.03*sin(y*9.+h.x*4.);}
+      /* runners: a heavy drop holds still, then lets go and slides, leaving a clean wet streak and a line of tiny beads */
+      vec4 runner(vec2 P,float colW,float seed,out float streak){
+        streak=0.; float cx=floor(P.x/colW+seed); vec3 h=h3(vec2(cx,seed*3.1)); if(h.z<.42)return vec4(0.);
+        float x0=(cx-seed+.5)*colW+(h.x-.5)*colW*.45;
+        float u=time*mix(.28,.6,h.x)+h.y*20.; float st=floor(u),fr=fract(u);
+        float fall=(st+fr*fr*fr*fr)*mix(1.3,2.4,h.z);
+        float y0=19.-mod(fall+h.y*19.,23.);
+        float px=lane(P.y,h,x0); float dx=P.x-px, dy=P.y-y0;
+        float r=mix(.15,.26,h.z);
+        vec2 d=vec2(dx,dy)/r; d.y*=dy>0.?.62:1.05; d.x*=1.+.25*clamp(dy/r,0.,1.);
+        float l=length(d);
+        float len=mix(2.,5.,h.x), a=clamp(dy/len,0.,1.);
+        if(dy>0.&&dy<len){ float w=r*.62*(1.-a); streak=(1.-smoothstep(w*.6,w,abs(dx)))*(1.-a*a);
+          float sp=.2+.1*h.y, k=floor(dy/sp); vec3 hb=h3(vec2(k,cx+seed)); 
+          if(hb.z>.35){ float rb=mix(.025,.06,hb.x)*(1.-a); vec2 db=vec2(dx-(hb.y-.5)*w*.6,dy-(k+.5)*sp)/max(rb,1e-3); float lb=length(db);
+            if(lb<1.&&l>1.)return vec4(db,1.-smoothstep(.8,1.,lb),rb); } }
+        if(l<1.)return vec4(d,1.-smoothstep(.85,1.,l),r);
+        return vec4(0.);
       }
       vec3 city(vec2 p,float k,float b){return mix(texture2D(on,p,b).rgb,texture2D(off,p,b).rgb*.8,k);}
       void main(){vec2 p=v;p.x+=soft*.004*sin(v.y*90.+time*.4);
@@ -52,10 +72,24 @@ export function makeFilm(canvas) {
           float fog=mist*(1.-smoothstep(.2,.31,v.y))*(1.-w);
           c=mix(c,city(p,k,5.)*.62+vec3(.075,.085,.1)*(1.-k*.85),fog*.9);
           vec2 P=vec2(v.x*36.,v.y*20.6);
-          vec4 a=drop(P,3.6,0.,.64),b=drop(P+17.3,6.4,.035,.72);
-          vec4 d=a.z>b.z?a:b;
-          if(d.z>0.){vec3 dc=city(p-d.xy*vec2(1./36.,1./20.6)*9.,k,0.)*1.18+.02;
-            c=mix(c,dc*(1.-.3*smoothstep(.7,1.,length(d.xy))),d.z*rain);c+=d.w*.55*rain*(1.-k*.7);}
+          float s1,s2; vec4 R=runner(P,1.15,0.,s1),R2=runner(P,1.7,.37,s2); if(R2.z>R.z)R=R2; float streak=max(s1,s2);
+          /* streaks are clearer glass: the city sharpens through them and the fog is gone */
+          /* a thin film of condensation over the whole pane; running drops cut clean lines through it */
+          vec3 haze=city(p,k,soft+2.5)*.7+vec3(.045,.05,.06)*(1.-k*.8); c=mix(c,haze,.3*rain*(1.-streak));
+          c=mix(c,city(p,k,max(soft-1.6,0.))*.86,streak*rain*.8);
+          vec4 d=R;
+          if(d.z<=0.){ vec4 b1=bead(P,2.6,0.,.6),b2=bead(P,4.8,11.3,.55),b3=bead(P,8.5,27.1,.5); d=b1.z>0.?b1:b2.z>0.?b2:b3; d.z*=1.-streak; }
+          if(d.z>0.){
+            /* a drop is a small lens: it shows the city upside down and squeezed, dark at the rim, with a glint and a bright caustic */
+            vec2 n=d.xy; float l=length(n), r=d.w;
+            vec2 off=-n*r*vec2(1./36.,1./20.6)*2.4;
+            vec3 dc=city(p+off*1.6+vec2(0.,r*.02),k,0.)*1.12;
+            float rim=smoothstep(.45,1.,l); dc*=1.-.62*rim*rim;
+            float glint=smoothstep(.32,.0,length(n-vec2(-.34,.46)))+.5*smoothstep(.16,.0,length(n-vec2(.2,.62)));
+            float caus=smoothstep(.5,.0,length(n-vec2(.12,-.58)));
+            dc+=vec3(.9,.92,1.)*glint*.55*(1.-k*.6)+dc*caus*.6;
+            c=mix(c,dc,d.z*rain);
+          }
         }
         gl_FragColor=vec4(c*dim,1.);
         #include <colorspace_fragment>
@@ -191,8 +225,8 @@ export function makeFilm(canvas) {
   const bez = new Mesh(flat(LW - .03, 1.85, .075), black); bez.position.set(0, .94, .0235);
   const SW = LW - .13, SH = SW / 1.6;
   const lsMat = screenShader(tex('m1.webp'));
-  /* m5 to m7 are from an older reel (Walled): the catch in ChatGPT, Pip's moods, and the ladder by the Claude window. They follow the scroll. */
-  const macClips = deck([...['m1', 'm2', 'm3'].map(n => video(n + (small ? 's' : '') + '.mp4', n !== 'm3')), ...['m5', 'm6', 'm7'].map(n => Object.assign(video(n + '.mp4', false), { scrub: true }))], lsMat);
+  /* m5 to m8 are from an older reel (Walled): the catch in ChatGPT, the note about what was held back, Claude waiting for a yes, and the ladder by the Claude window. They follow the scroll. */
+  const macClips = deck([...['m1', 'm2', 'm3'].map(n => video(n + (small ? 's' : '') + '.mp4', n !== 'm3')), ...['m5', 'm8', 'm6', 'm7'].map(n => Object.assign(video(n + '.mp4', false), { scrub: true }))], lsMat);
   const ls = new Mesh(flat(SW, SH, .03), lsMat); ls.position.set(0, .965, .0255); hinge.add(lid, bez, ls);
 
   /* where the screen is, once the lid is open: the Mac chapter's camera is written in screen units */
@@ -307,8 +341,9 @@ export function makeFilm(canvas) {
     MB(3.92, -.9, .06, 4.05, 0), MB(4.13, -.96, .06, 3.88, 0),       // text left: screen starts at 37%
     MB(4.29, .23, -.5, 3.05, 0), MB(4.47, .25, -.51, 2.88, 0),       // text below: Pip and the line about him
     MB(4.62, -.9, .06, 4.05, 0), MB(4.8, -.96, .06, 3.88, 0),         // text left: the catch in ChatGPT
-    MB(4.95, 0, -.35, 4.45, 0), MB(5.13, 0, -.37, 4.22, 0),           // text below: seventeen moods
-    MB(5.28, 0, -.35, 4.45, 0), MB(5.5, .05, -.37, 4.18, 0),          // text below: the ladder at the right edge
+    MB(4.95, -.5, .1, 5.0, 0), MB(5.13, -.52, .12, 4.8, 0),           // whole screen: the note about what was held back
+    MB(5.28, -.5, .1, 5.0, 0), MB(5.5, -.52, .12, 4.8, 0),            // whole screen: Claude waits for a yes
+    MB(5.61, 0, -.35, 4.45, 0), MB(5.85, .05, -.37, 4.18, 0),         // text below: the ladder at the right edge
     { t: S(2.82), p: V(3.62, 1.5, 4.9), l: V(4.62, .92, -.3), s: .19 },
     { t: S(3.5), p: V(4.1, 1.36, 4.75), l: V(4.64, .96, -.3), s: .19 },
     { t: S(4.0), p: V(.4, 1.9, 11.4), l: V(0, 2.1, 0), s: 0 },
@@ -333,13 +368,13 @@ export function makeFilm(canvas) {
     [3.16, .583, .726, .4, .118, .5], [3.46, .583, .726, .4, .118, .5],
     [3.58, .583, .764, .398, .122, .5], [3.78, .583, .764, .398, .122, .5],
     [3.92, .5, .532, .258, .176, .5], [4.14, .5, .532, .258, .176, .5],
-    [4.29, .583, .046, .4, .056, .5], [4.47, .583, .046, .4, .056, .5], [4.56, .5, .5, .5, .5, 0], [5.5, .5, .5, .5, .5, 0], [5.9, .5, .5, .5, .5, 0]];
+    [4.29, .583, .046, .4, .056, .5], [4.47, .583, .046, .4, .056, .5], [4.56, .5, .5, .5, .5, 0], [5.85, .5, .5, .5, .5, 0], [6.25, .5, .5, .5, .5, 0]];
   /* phones: what fills the width in each beat, panning along wide rows: [t, x, y, width] in screen units */
-  const TK = [[2.6, 0, 0, 2.77], [3.06, 0, 0, 2.77], [3.17, -.42, .39, 1.25], [3.45, .88, .39, 1.25], [3.58, -.4, .46, 1.25], [3.77, .86, .46, 1.25], [3.92, 0, .06, 1.5], [4.13, 0, .06, 1.5], [4.29, -.35, -.77, 1.35], [4.47, .72, -.77, 1.35], [4.56, 0, .1, 1.5], [4.8, 0, .1, 1.5], [4.95, 0, 0, 2.77], [5.13, 0, 0, 2.77], [5.28, .62, -.1, 1.4], [5.5, .72, -.2, 1.4], [5.9, .72, -.2, 1.4]];
+  const TK = [[2.6, 0, 0, 2.77], [3.06, 0, 0, 2.77], [3.17, -.42, .39, 1.25], [3.45, .88, .39, 1.25], [3.58, -.4, .46, 1.25], [3.77, .86, .46, 1.25], [3.92, 0, .06, 1.5], [4.13, 0, .06, 1.5], [4.29, -.35, -.77, 1.35], [4.47, .72, -.77, 1.35], [4.56, 0, .1, 1.5], [4.8, 0, .1, 1.5], [4.95, .3, .2, 1.8], [5.13, .3, .2, 1.8], [5.28, .1, .2, 1.8], [5.5, .1, .2, 1.8], [5.61, .62, -.1, 1.4], [5.85, .72, -.2, 1.4], [6.25, .72, -.2, 1.4]];
   const tk = [1, 2, 3].map(j => curve(TK.map(r => [r[0], r[j]])));
   const fc = [1, 2, 3, 4, 5].map(j => curve(F.map(r => [r[0], r[j]])));
   /* how dark the room is: the device takes the light */
-  const moodPts = [[0, 0], [.4, 0], [.9, .25], [2.0, .3], [2.6, .35], [2.86, 1], [5.5, 1], [S(2.82), .55], [S(3.6), .55], [S(3.75), .2], [S(6), .2]];
+  const moodPts = [[0, 0], [.4, 0], [.9, .25], [2.0, .3], [2.6, .35], [2.86, 1], [5.85, 1], [S(2.82), .55], [S(3.6), .55], [S(3.75), .2], [S(6), .2]];
   const mood = curve(moodPts);
 
   let W = 1, HH = 1, t = 0, T = 0, mx = 0, my = 0, smx = 0, smy = 0, cut = 1, power = null, last = 0, clock = 0, running = true;
@@ -349,7 +384,7 @@ export function makeFilm(canvas) {
   size(); addEventListener('resize', size);
   addEventListener('pointermove', e => { mx = e.clientX / W - .5; my = e.clientY / HH - .5; }, { passive: true });
 
-  const macW = x => ramp(x, 2.62, 2.86) * (1 - ramp(x, 5.5, 5.82));
+  const macW = x => ramp(x, 2.62, 2.86) * (1 - ramp(x, 5.85, 6.17));
   const hopW = x => ramp(x, HOP0 - .02, HOP0 + .16) * (1 - ramp(x, HOP1 - .3, HOP1 - .02));
   function place() {
     const o = old(t), A0 = W / HH, tall = A0 < .95;
@@ -433,7 +468,7 @@ export function makeFilm(canvas) {
     /* each recording runs across its beat as you scroll: [start, end] in film time */
     if (o < 2.3) { const W = [[1.0, 1.29], [1.31, 1.45], [1.47, 1.665], [1.69, 1.93]], i = o < 1.3 ? 0 : o < 1.46 ? 1 : o < 1.68 ? 2 : 3; phoneClips.show(i); phoneClips.seek((o - W[i][0]) / (W[i][1] - W[i][0])); }
     phoneClips.step(dt); lastO = o;
-    { if (o > 1.9 && o < 4.1) { const mi = t < 3.5 ? 0 : t < 3.84 ? 1 : t < 4.19 ? 2 : t < 4.55 ? 0 : t < 4.88 ? 3 : t < 5.21 ? 4 : 5; macClips.show(mi); if (mi >= 3) { const w = [[4.56, 4.84], [4.9, 5.17], [5.23, 5.56]][mi - 3]; macClips.seek((t - w[0]) / (w[1] - w[0])); } macClips.step(dt); } else if (macClips.now >= 0 && !macClips.list[macClips.now].v.paused) macClips.stop(); }
+    { if (o > 1.9 && o < 4.1) { const mi = t < 3.5 ? 0 : t < 3.84 ? 1 : t < 4.19 ? 2 : t < 4.55 ? 0 : t < 4.88 ? 3 : t < 5.21 ? 4 : t < 5.55 ? 5 : 6; macClips.show(mi); if (mi >= 3) { const w = [[4.56, 4.84], [4.9, 5.17], [5.23, 5.5], [5.57, 5.9]][mi - 3]; macClips.seek((t - w[0]) / (w[1] - w[0])); } macClips.step(dt); } else if (macClips.now >= 0 && !macClips.list[macClips.now].v.paused) macClips.stop(); }
     if (o > 1.5) macClips.warm();
     if (t > HOP0 - .1) { const k = t - HOP0, W = [[.2, .47], [.49, .715], [.735, .995], [1.015, 1.28]], i = k < .48 ? 0 : k < .725 ? 1 : k < 1.005 ? 2 : 3; hopClips.show(i); hopClips.seek((k - W[i][0]) / (W[i][1] - W[i][0])); hopClips.step(dt); }
     if (o > 3.9) hopClips.warm();
