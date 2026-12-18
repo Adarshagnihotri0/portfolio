@@ -97,7 +97,7 @@ function go(y) {
     requestAnimationFrame(() => requestAnimationFrame(() => { cover.style.transition = 'opacity .7s ease'; cover.style.opacity = 0; }));
   }, 320);
 }
-const land = { '#bhavishya': .9, '#shield': 2.45, '#hopper': S(4.95) };
+const land = { '#bhavishya': .9, '#shield': 2.45, '#hopper': S(4.17) };
 const toT = v => { const c = ch.find(c => v >= c.a && v <= c.b); return c.top + (v - c.a) / (c.b - c.a) * c.h; };
 $$('a[href^="#"]').forEach(a => a.addEventListener('click', e => {
   const id = a.getAttribute('href'), el = $(id); if (!el) return; e.preventDefault();

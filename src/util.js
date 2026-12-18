@@ -25,10 +25,13 @@ export function curve(points) {
   };
 }
 
-/* Film time. The Mac chapter was added inside the Shield chapter at 2.68, D long.
-   old(t) gives the time the rest of the film was written in, which simply waits while the Mac chapter plays. */
-export const D = 2;
+/* Film time. Two chapters were added after the film was first written:
+   the Mac chapter at 2.68 (D long) and the Hopper recording at old time 4.56 (E long).
+   old(t) gives the time the rest of the film was written in; it simply waits while an added chapter plays.
+   S(x) moves an old time to where it now sits. */
+export const D = 2, E = 1.6;
 export const MAC0 = 2.68, MAC1 = MAC0 + D;
-export const old = t => t < MAC0 ? t : t < MAC1 ? MAC0 : t - D;
-export const S = x => x < MAC0 ? x : x + D;
+export const HOP_OLD = 4.56, HOP0 = HOP_OLD + D, HOP1 = HOP0 + E;
+export const old = t => t < MAC0 ? t : t < MAC1 ? MAC0 : t < HOP0 ? t - D : t < HOP1 ? HOP_OLD : t - D - E;
+export const S = x => x < MAC0 ? x : x < HOP_OLD ? x + D : x + D + E;
 export const END = S(5.7);

@@ -5,7 +5,7 @@ import {
   PMREMGenerator, SRGBColorSpace, ACESFilmicToneMapping, EquirectangularReflectionMapping, RepeatWrapping,
   PointLight, SpotLight, AmbientLight, Color, Vector2, Vector3, Raycaster, Plane, LinearFilter, LinearMipmapLinearFilter, MathUtils, VideoTexture
 } from 'three';
-import { clamp, ease, ramp, lerp, curve, still, touch, media as M, old, S, MAC0, MAC1 } from './util.js';
+import { clamp, ease, ramp, lerp, curve, still, touch, media as M, old, S, MAC0, MAC1, HOP0, HOP1 } from './util.js';
 import { sound } from './sound.js';
 
 const V = (...a) => new Vector3(...a);
@@ -169,6 +169,12 @@ export function makeFilm(canvas) {
   const arm = new Mesh(slab(.2, .9, .03, .03, .006), steel); arm.position.set(0, .44, -.2); arm.rotation.x = -.16; stand.add(foot, arm);
   const A = new Group(); A.add(hero, stand); scene.add(A);
 
+  /* Hopper: a second phone on a stand, playing the real Hopper recording. It slides in after "Stay close" and out before the desk. */
+  const hopMat = screenShader(null);
+  const hopClips = deck(['h1', 'h2', 'h3', 'h4'].map(n => video(n + '.mp4', false)), hopMat);
+  const hp2 = phone(hopMat, true), stand2 = stand.clone(); hp2.position.set(0, .86, 0); hp2.rotation.x = -.16;
+  const P2 = new Group(); P2.add(hp2, stand2); P2.position.set(7, 0, 3); P2.visible = false; scene.add(P2);
+
   /* Shield: a laptop running the real app */
   const L = new Group(), LW = 2.9, LD = 1.95; L.position.set(4.6, 0, -.1); L.rotation.y = -.16; scene.add(L);
   const base = new Mesh(slab(LW, LD, .09, .07, .015), alu); base.rotation.x = -Math.PI / 2; base.position.y = .05; L.add(base);
@@ -245,7 +251,7 @@ export function makeFilm(canvas) {
     { k: 'gap', w: ['Your phone’s', 'operator.'], c: '#fff3e2', a: .82, b: .97 },
     { k: 'rise', w: ['Safe AI, by default.'], c: '#c9f5ea', a: 2.36, b: 2.6, x: 4.6, y: 2.2, z: -1.15, W: 6.6, max: 1.5 },
     { k: 'rise', w: ['No signal.'], c: '#aeb9cf', a: 4.1, b: 4.24, x: 0, y: .95, z: -2, W: 9, max: 2.9 },
-    { k: 'rise', w: ['Stay close,', 'even without internet.'], c: '#ffd23f', a: 4.34, b: 4.54, x: 0, y: .6, z: -2, W: 9.4, max: 2.1 }
+    { k: 'rise', w: ['Stay close,', 'even without internet.'], c: '#ffd23f', a: 4.33, b: 4.5, x: 0, y: .6, z: -2, W: 9.4, max: 2.1 }
   ];
   function setType() {
     for (const q of SAY) {
@@ -259,15 +265,16 @@ export function makeFilm(canvas) {
   /* reflections: the same objects, upside down under the desk */
   const under = new Group(); under.scale.y = -1; scene.add(under);
   const noLights = o => { const c = o.clone(); const kill = []; c.traverse(x => { if (x.isLight) kill.push(x); }); kill.forEach(x => x.parent.remove(x)); return c; };
-  const uA = noLights(A); under.add(uA); const uL = noLights(L); under.add(uL); const uHinge = uL.children.find(c => c.type === 'Group');
+  const uA = noLights(A); under.add(uA); const uP = noLights(P2); under.add(uP); const uL = noLights(L); under.add(uL); const uHinge = uL.children.find(c => c.type === 'Group');
   under.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.side = 2; o.renderOrder = 0; } });
   const dimmed = (mat, f) => { const c = mat.clone(); c.uniforms = { ...mat.uniforms }; c.fragmentShader = mat.fragmentShader.replace('gl_FragColor=vec4(c,1.);', `gl_FragColor=vec4(c*(${f}),1.);`); return c; };
   uA.traverse(o => { if (o.isMesh && o.material.isShaderMaterial) o.material = dimmed(scrMat, '.2+.55*(1.-smoothstep(0.,.6,v.y))'); });
+  uP.traverse(o => { if (o.isMesh && o.material.isShaderMaterial) o.material = dimmed(hopMat, '.2+.55*(1.-smoothstep(0.,.6,v.y))'); });
   uL.traverse(o => { if (o.isMesh && o.material.isShaderMaterial) o.material = dimmed(lsMat, '.35'); });
   for (const q of SAY) if (q.k === 'gap' || q.x === 0) for (const w of q.t) { const c = w.m.clone(); c.material = w.m.material.clone(); for (const u of ['map', 'sx', 'sy', 'c', 'k', 'z']) c.material.uniforms[u] = w.m.material.uniforms[u]; c.renderOrder = 0; w.r = c; under.add(c); }
 
   /* contact shadows go in after the reflections are copied, so they are not mirrored */
-  const footSh = shade(.72, .72, .36, 1.5, 1.5, .95, .6); footSh.position.set(0, .002, -.1); A.add(footSh);
+  const footSh = shade(.72, .72, .36, 1.5, 1.5, .95, .6); footSh.position.set(0, .002, -.1); A.add(footSh); const footSh2 = footSh.clone(); P2.add(footSh2);
   const lapSh = shade(LW, LD, .1, LW + 1.1, LD + 1.1, .9, .65); lapSh.position.set(0, .002, 0); L.add(lapSh);
 
   /* ---------- camera ---------- */
@@ -297,6 +304,16 @@ export function makeFilm(canvas) {
     { t: S(3.5), p: V(4.1, 1.36, 4.75), l: V(4.64, .96, -.3), s: .19 },
     { t: S(4.0), p: V(.4, 1.9, 11.4), l: V(0, 2.1, 0), s: 0 },
     { t: S(4.55), p: V(0, 1.9, 10.9), l: V(0, 1.9, 0), s: 0 },
+    { t: HOP0 + .16, p: V(0, 1.15, 6.6), l: V(0, .92, 3), s: 0 },
+    { t: HOP0 + .28, p: V(-.12, .74, 5.25), l: V(.02, .66, 3), s: .065 },
+    { t: HOP0 + .44, p: V(-.06, .74, 5.15), l: V(.02, .66, 3), s: .065 },
+    { t: HOP0 + .52, p: V(.1, .78, 5.12), l: V(.02, .7, 3), s: -.065 },
+    { t: HOP0 + .68, p: V(.14, .78, 5.07), l: V(.02, .7, 3), s: -.065 },
+    { t: HOP0 + .76, p: V(-.14, 1.05, 5.75), l: V(0, .98, 3), s: .065 },
+    { t: HOP0 + .96, p: V(-.1, 1.1, 5.55), l: V(0, 1.06, 3), s: .065 },
+    { t: HOP0 + 1.04, p: V(.12, 1.02, 5.15), l: V(.02, .96, 3), s: -.065 },
+    { t: HOP0 + 1.24, p: V(.08, 1.02, 5.08), l: V(.02, .96, 3), s: -.065 },
+    { t: HOP0 + 1.42, p: V(0, 2.4, 8.8), l: V(0, .6, 3.6), s: 0 },
     { t: S(4.8), p: V(0, 5.55, 7.75), l: V(0, 0, 4.12), s: .17 },
     { t: S(6), p: V(0, 5.35, 7.65), l: V(0, 0, 4.12), s: .17 }
   ];
@@ -324,14 +341,15 @@ export function makeFilm(canvas) {
   addEventListener('pointermove', e => { mx = e.clientX / W - .5; my = e.clientY / HH - .5; }, { passive: true });
 
   const macW = x => ramp(x, 2.62, 2.86) * (1 - ramp(x, 4.47, 4.8));
+  const hopW = x => ramp(x, HOP0 - .02, HOP0 + .16) * (1 - ramp(x, HOP1 - .3, HOP1 - .02));
   function place() {
     const o = old(t), A0 = W / HH, tall = A0 < .95;
     pos.set(cx(t), cy(t), cz(t)); tgt.set(lx(t), ly(t), lz(t)); let s = cs(t) + cw(t) * heroShift;
-    const mw = macW(t);
+    const mw = macW(t), hw = hopW(t);
     if (!tall) {
       const fit = (w, d) => Math.max(1, w * 1.1 / (2 * .268 * A0 * d));
       let g = t < 1.12 ? 1 + (fit(TW, pos.z + .55) - 1) * clamp((1.12 - t) / .13) : t > 2.2 && t < 2.68 ? 1 + (fit(6.9, 9.6) - 1) * clamp(Math.min((t - 2.2) / .14, (2.68 - t) / .1)) : o > 3.8 && o < 4.8 ? 1 + (fit(9.6, 13) - 1) * clamp(Math.min((o - 3.8) / .2, (4.8 - o) / .25)) : 1;
-      g *= lerp(1, Math.max(1, 1.6 / A0), mw);   // narrow windows: keep the whole Mac screen in view
+      g = lerp(g, 1, hw); g *= lerp(1, Math.max(1, 1.6 / A0), mw);   // narrow windows: keep the whole Mac screen in view
       if (g > 1) pos.sub(tgt).multiplyScalar(g).add(tgt);
       if (o > 4.6) pos.sub(tgt).multiplyScalar(1 + clamp((o - 4.6) / .2) * clamp(1.95 / A0 - 1, 0, .5)).add(tgt);
     }
@@ -339,8 +357,9 @@ export function makeFilm(canvas) {
     let vy = 0;
     if (tall) {
       const z = o < .97 ? 1 : o < 2 ? 1 + 1.45 * clamp((o - .97) / .14) : o < 2.2 ? 2.45 - .9 * clamp((o - 2) / .2) : o < 2.6 ? 1.7 : o < 2.82 ? 1.7 + .05 * (o - 2.6) / .22 : o < 4.55 ? 1.75 - .75 * clamp((o - 3.7) / .3) : 1 + 1.35 * clamp((o - 4.55) / .25);
-      pos.sub(tgt).multiplyScalar(z).add(tgt);
+      pos.sub(tgt).multiplyScalar(lerp(z, 2.45, hw)).add(tgt);
       vy = o < 1.12 ? -.1 + .03 * clamp((o - .99) / .13) : o < 2 ? -.07 : o < 2.6 ? -.08 : o < 2.82 ? -.08 + .25 * (o - 2.6) / .22 : o < 3.7 ? .17 : o < 4.55 ? .17 - .27 * clamp((o - 3.7) / .3) : -.1 + .34 * clamp((o - 4.55) / .25);
+      vy = lerp(vy, -.07, hw);
       if (mw > 0) { // phones: the lit part of the screen fills the width, words go above and below
         const fx = tk[0](t), fy = tk[1](t), fw = tk[2](t), d = Math.max(1.3, fw * 1.08 / (2 * .268 * A0));
         pos.lerp(onScreen(fx, fy, d), mw); tgt.lerp(onScreen(fx, fy, 0), mw); vy = lerp(vy, -.06, mw);
@@ -362,6 +381,7 @@ export function makeFilm(canvas) {
     const open = ease(clamp((o - 2.12) / .36)); hinge.rotation.x = MathUtils.lerp(Math.PI / 2, -.2, open); uHinge.rotation.x = hinge.rotation.x;
     const away = -7 * ease(clamp((o - 1.95) / .45)); A.position.x = uA.position.x = away; H.visible = o > 4.56;
     L.position.x = uL.position.x = 4.6 + 8 * ease(clamp((o - 3.72) / .33));
+    const pin = ramp(t, HOP0, HOP0 + .15), pout = ramp(t, HOP1 - .26, HOP1 - .02); P2.position.x = uP.position.x = 7 * (1 - pin) - 7 * pout; P2.visible = uP.visible = t > HOP0 - .005 && t < HOP1 + .005;
     A.visible = uA.visible = o < 2.4 || !!override; L.visible = uL.visible = (o > 1.8 && o < 4.1) || !!override;
     return o;
   }
@@ -402,6 +422,8 @@ export function makeFilm(canvas) {
     { const p = clamp((o - 1.02) / .78); if (o < 2.3) { phoneClips.show(p < .357 ? 0 : p < .548 ? 1 : p < .833 ? 2 : 3); } phoneClips.step(dt); }
     { if (o > 1.9 && o < 4.1) { macClips.show(t < 3.5 ? 0 : t < 3.84 ? 1 : t < 4.19 ? 2 : 0); macClips.step(dt); } else if (macClips.now >= 0 && !macClips.list[macClips.now].v.paused) macClips.stop(); }
     if (o > 1.5) macClips.warm();
+    if (t > HOP0 - .1 && t < HOP1 + .1) { const k = t - HOP0; hopClips.show(k < .48 ? 0 : k < .725 ? 1 : k < 1.005 ? 2 : 3); hopClips.step(dt); } else if (hopClips.now >= 0 && !hopClips.list[hopClips.now].v.paused) hopClips.stop();
+    if (o > 3.9) hopClips.warm();
     cityMat.uniforms.time.value = clock; glow.setHSL((.82 + .26 * Math.sin(clock * .5)) % 1, .6, .62);
     if (sending) {
       const s = sending; s.t += dt * 1.1; const a = hp[s.p[s.k]].position, b = hp[s.p[s.k + 1]].position, k = ease(clamp(s.t)); pulse.position.lerpVectors(a, b, k); pulse.position.y = .12 + Math.sin(k * Math.PI) * .28;
@@ -423,7 +445,7 @@ export function makeFilm(canvas) {
     const fl = Math.exp(-(clock - flashAt) * 3.2) * (clock - flashAt < 3 ? 1 : 0);
     {
       key.intensity = (18 + 50 * lit) * lerp(1, .3, dk) * intro; rim.intensity = (3 + 8 * lit) * lerp(1, .5, dk); scene.environmentIntensity = (.15 + .8 * lit) * lerp(1, .45, dk) * (.3 + .7 * intro); amb.intensity = .4 * lerp(1, .55, dk);
-      spill.color.copy(glow); spill.intensity = 2.6 * clamp((2.3 - o) / .25) * intro; lamp.intensity = cut * 5 * clamp((o - 4.5) / .25);
+      const inHop = ramp(t, HOP0, HOP0 + .1) * (1 - ramp(t, HOP1 - .2, HOP1)); spill.position.z = inHop > 0 ? 3.75 : .75; spill.color.copy(glow); spill.intensity = Math.max(2.6 * clamp((2.3 - o) / .25), 2.4 * inHop) * intro; lamp.intensity = cut * 5 * Math.max(clamp((o - 4.5) / .25), .7 * inHop);
       const open = ease(clamp((o - 2.12) / .36)); ll.intensity = open * (2.4 + 2.2 * dk + 9 * fl) * clamp((3.95 - o) / .2); ll.color.setRGB(lerp(.56, 1, fl), lerp(.85, .55, fl), lerp(1, .3, fl));
       side.intensity = 26 * dk * clamp((4.1 - o) / .2) * open;
       deskMat.opacity = .6 + .12 * dk;
@@ -470,7 +492,7 @@ export function makeFilm(canvas) {
     spread() { hp[0].position.set(-1.25, 0, .55); hp[1].position.set(.05, 0, -.95); hp[2].position.set(1.3, 0, .55); layout(); },
     reset() { hp.forEach((o, i) => o.position.set(home[i][0], 0, home[i][1])); layout(); }, power(v) { power = v; },
     flash() { flashAt = clock; },
-    run(v) { if (v && !running) { running = true; last = performance.now(); phoneClips.wake(); } if (!v && running) { phoneClips.stop(); macClips.stop(); } running = v; },
+    run(v) { if (v && !running) { running = true; last = performance.now(); phoneClips.wake(); } if (!v && running) { phoneClips.stop(); macClips.stop(); hopClips.stop(); } running = v; },
     jump(v) { T = t = v; cut = old(v) > 4.06 ? 1 : 0; },
     shot(p, l, s) { override = p ? { p: V(...p), l: V(...l), s } : null; },
     renderer, hp

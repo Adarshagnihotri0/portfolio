@@ -84,7 +84,7 @@ html:not(.ready) #top .foot>*{opacity:0}
 html:not(.ready) .cue>*{opacity:0}
 .ready .cue>*{animation:arrive 1s var(--ease) 2.9s backwards}
 .chapter .stage{display:flex;align-items:center;padding:80px var(--pad) 40px}
-#bhavishya{height:560vh}#shield{height:200vh}#mac{height:640vh}#demo{height:300vh}#hopper{height:430vh}
+#bhavishya{height:560vh}#shield{height:200vh}#mac{height:640vh}#demo{height:300vh}#hopper{height:910vh}
 .say{max-width:min(450px,32vw);position:relative}
 .say h2{margin-bottom:22px}
 .say>p{font-size:clamp(18px,1.4vw,21px);line-height:1.42;max-width:26em;margin:0 0 20px;color:#eee5d8;text-shadow:0 0 24px #04060a}
@@ -281,6 +281,11 @@ dialog[open]{animation:grow .45s var(--ease)}
 
   <div class="beat big-only" data-view="tall" data-a="6.05" data-b="6.29" style="color:#aeb9cf"><p class="big">No signal.</p></div>
   <div class="beat big-only" data-view="tall" data-a="6.29" data-b="6.58" style="color:var(--yellow)"><p class="big">Stay close, even without internet.</p></div>
+
+  <div class="beat" data-a="6.8" data-b="7.045" style="--c:var(--yellow)"><p class="big">See who’s around you.</p><p class="small"><b>01 / 04</b>Places near you, and where people are live right now.</p></div>
+  <div class="beat" data-at="flip" data-a="7.06" data-b="7.28" style="--c:var(--yellow)"><p class="big">Talk to the people nearby.</p><p class="small"><b>02 / 04</b>Nearby phones connect to each other directly. No internet needed.</p></div>
+  <div class="beat" data-a="7.295" data-b="7.56" style="--c:var(--yellow)"><p class="big">In trouble? The people nearby hear it.</p><p class="small"><b>03 / 04</b>SOS shares your area in nearby place chats. It doesn’t call 112 for you.</p></div>
+  <div class="beat" data-at="flip" data-a="7.575" data-b="7.85" style="--c:var(--yellow)"><p class="big">And the world, when you’re online.</p><p class="small"><b>04 / 04</b>Pins show where people are live right now. A real recording.</p></div>
 </div>
 
 <main>
@@ -321,6 +326,7 @@ dialog[open]{animation:grow .45s var(--ease)}
 
 <section id="hopper" class="chapter"><div class="stage"><div class="say">
   <h2 class="sr">Hopper. Stay close, even without internet.</h2>
+  <ol class="sr"><li>See who’s around you.</li><li>Talk to the people nearby. Phones connect to each other directly.</li><li>In trouble? SOS shares your area in nearby place chats. It doesn’t call 112 for you.</li><li>And the world, when you’re online.</li></ol>
   <p class="name">Hopper</p>
   <p class="lead">Phones near each other can still talk. Try it.</p>
   <div class="row"><button class="btn" id="hopsend" type="button">Send Kabir a message</button><button class="line" id="far" type="button">Move them apart</button></div>
