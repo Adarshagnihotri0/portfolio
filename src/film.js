@@ -391,11 +391,14 @@ export function makeFilm(canvas) {
     return o;
   }
 
-  const fps = location.hash === '#fps' ? document.body.appendChild(Object.assign(document.createElement('pre'), { style: 'position:fixed;left:20px;bottom:20px;z-index:99;font:600 18px monospace;background:#000c;color:#fff;padding:10px;pointer-events:none' })) : null; let ringb = [], worst = 0, slow = 0;
+  const fps = location.hash === '#fps' ? document.body.appendChild(Object.assign(document.createElement('pre'), { style: 'position:fixed;left:20px;bottom:20px;z-index:99;font:600 18px monospace;background:#000c;color:#fff;padding:10px;pointer-events:none' })) : null; let ringb = [], worst = 0, slow = 0, probing = false, blockUp = 0;
   function meter(raw) {
     if (raw > 1000) return; ringb.push(raw); if (ringb.length > 90) ringb.shift(); const avg = ringb.reduce((a, b) => a + b, 0) / ringb.length; if (seen++ > 60) { if (raw > worst) worst = raw; if (raw > 25) slow++; }
     /* sharpness only steps down while the camera rests, so nobody sees it change */
-    if (ringb.length === 90 && avg > 20 && q > .55 && Math.abs(T - t) < .002) { q *= .84; ringb = []; size(); }
+    const rest = Math.abs(T - t) < .002;
+    if (ringb.length === 90 && avg > 20 && q > .55 && rest) { q *= .84; ringb = []; size(); if (probing) { probing = false; blockUp = clock + 40; } }
+    /* and steps back up when a slow moment (loading, a busy machine) has passed: try one notch, keep it only if frames stay smooth */
+    else if (ringb.length === 90 && q < 1 && rest && clock > blockUp && Math.max(...ringb) < 19 && avg < 17.4) { if (probing) probing = false; else { q = Math.min(1, q / .84); ringb = []; size(); probing = true; } }
     if (fps && seen % 15 === 0) fps.textContent = (1000 / avg).toFixed(0) + ' fps  worst ' + worst.toFixed(0) + 'ms  slow ' + slow + '  q ' + q.toFixed(2) + '  px ' + renderer.getPixelRatio().toFixed(2) + '  T ' + t.toFixed(2);
   }
 
