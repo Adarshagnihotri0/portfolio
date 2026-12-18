@@ -68,7 +68,7 @@ html.quiet header{opacity:0;transition:opacity .5s,color .4s}
 .btn.press,.line.press{transition-duration:.12s}
 .row{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
 
-html.scrolling .clip,html.scrolling .door,html.scrolling .btn,html.scrolling .line,html.scrolling .arrow{pointer-events:none}
+html.scrolling .clip,html.scrolling .door,html.scrolling .btn,html.scrolling .badge,html.scrolling .line,html.scrolling .arrow{pointer-events:none}
 /* film chapters */
 .stage{position:sticky;top:0;height:100vh;height:100svh}
 #top{height:300vh}
@@ -160,32 +160,44 @@ html:not(.ready) #beats{visibility:hidden}
 @supports (animation-timeline:view()){@media(prefers-reduced-motion:no-preference){.solid h2{animation:glide linear both;animation-timeline:view();animation-range:entry 0% cover 22%}@keyframes glide{from{transform:translateY(.35em);opacity:0;filter:blur(10px)}}}}
 .head{display:flex;justify-content:space-between;align-items:flex-end;gap:30px;margin-bottom:56px;flex-wrap:wrap}
 .head p:not(.kicker){max-width:22em;color:var(--soft);font-size:18px}
-#watch{padding:0;background:#0a0b0e}
-#watch .pin{position:sticky;top:0;height:100vh;height:100svh;display:flex;flex-direction:column;justify-content:center;gap:clamp(22px,3.4vh,40px);overflow:hidden;padding:clamp(70px,9vh,100px) 0 clamp(26px,4vh,44px)}
+#watch{padding:0;background:#07080b}
+#watch .pin{position:sticky;top:0;height:100vh;height:100svh;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto;gap:clamp(10px,2vh,24px);overflow:hidden;padding:clamp(72px,9vh,104px) 0 clamp(22px,3.5vh,40px)}
+#watch .amb{position:absolute;inset:-10%;z-index:0;pointer-events:none}
+#watch .amb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(90px) saturate(1.4);opacity:0;transform:scale(1.1);transition:opacity 1.2s var(--ease)}
+#watch .amb img.on{opacity:.32}
+#watch .pin>*:not(.amb){position:relative;z-index:1}
 #watch .head{padding:0 var(--pad);margin:0;align-items:flex-end}
-#watch h2{font-size:clamp(44px,6vw,108px)}
-#watch .nav{display:flex;flex-direction:column;align-items:flex-end;gap:18px;text-align:right}
-#watch .nav p{max-width:20em;color:var(--soft);font-size:17px}
+#watch h2{font-size:clamp(40px,5.2vw,96px)}
+#watch .nav{display:flex;flex-direction:column;align-items:flex-end;gap:16px;text-align:right}
+#watch .nav p{max-width:20em;color:var(--soft);font-size:16.5px}
 .ctl{display:flex;align-items:center;gap:10px}
-.count{font:500 14px/1 "Mona Sans",sans-serif;letter-spacing:.06em;color:var(--dim);margin-right:10px;font-variant-numeric:tabular-nums}.count b{color:var(--ink);font-weight:600}
-.arrow{width:48px;height:48px;border-radius:var(--r);border:1px solid #ffffff26;background:#ffffff08;color:var(--ink);font:500 18px/1 "Mona Sans",sans-serif;cursor:pointer;transition:background .25s,border-color .25s,transform .35s var(--ease)}
-.arrow:hover{background:#ffffff14;border-color:#ffffff55}
-.track{display:flex;gap:clamp(14px,1.6vw,24px);padding:0 var(--pad);align-items:flex-start;will-change:transform}
-.clip{flex:none;display:flex;flex-direction:column;gap:14px;text-align:left;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:none;position:relative;--h:min(56vh,600px)}
-.clip .v{display:block;position:relative;height:var(--h);aspect-ratio:9/16;border-radius:var(--r);overflow:hidden;background:#15171c;isolation:isolate;transform:scale(.94);filter:brightness(.5) saturate(.8);transition:transform .8s var(--ease),filter .8s var(--ease)}
+.count{display:none}
+.arrow{width:50px;height:50px;border-radius:var(--r);border:1px solid #ffffff26;background:#ffffff0a;color:var(--ink);font:500 18px/1 "Mona Sans",sans-serif;cursor:pointer;backdrop-filter:blur(8px);transition:background .25s,border-color .25s,transform .35s var(--ease)}
+.arrow:hover{background:#ffffff1a;border-color:#ffffff66}
+.stage3d{perspective:1700px;perspective-origin:50% 50%;display:flex;align-items:center;min-height:0;min-width:0}
+.track{display:flex;gap:clamp(26px,2.8vw,48px);padding:0 calc(50vw - var(--first,20vw));align-items:center;transform-style:preserve-3d;will-change:transform}
+.clip{flex:none;display:block;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:none;position:relative;--h:min(54vh,580px);transform-style:preserve-3d;will-change:transform}
+.clip .v{display:block;position:relative;height:var(--h);aspect-ratio:9/16;border-radius:var(--r);overflow:hidden;background:#15171c;isolation:isolate;box-shadow:0 40px 80px -30px #000,0 0 0 1px #ffffff14}
 .clip.wide .v{aspect-ratio:16/10}
-.clip.on .v{transform:none;filter:none}
+.clip .v:before{content:"";position:absolute;inset:0;background:#05060a;opacity:var(--dim,.55);z-index:1;pointer-events:none}
 .clip video{width:100%;height:100%;object-fit:cover;display:block}
-.clip .v:after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px #ffffff14;pointer-events:none}
-.clip em{position:absolute;left:16px;top:14px;font:600 12px/1 "Mona Sans",sans-serif;letter-spacing:.12em;font-style:normal;color:#fff;opacity:.75;z-index:1}
-.clip i{position:absolute;left:var(--px,50%);top:var(--py,50%);width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:#fff3e2e6;backdrop-filter:blur(6px);display:grid;place-items:center;transform:scale(.6);opacity:0;transition:left .14s linear,top .14s linear,transform .5s var(--ease),opacity .4s;z-index:1}
-.clip i:after{content:"";border:9px solid transparent;border-left:14px solid #14100a;border-right:0;margin-left:5px}
-.clip.on i,.clip:hover i{transform:none;opacity:1}
-.clip .cap{display:flex;flex-direction:column;gap:4px;opacity:.45;transition:opacity .6s}
-.clip.on .cap{opacity:1}
-.clip b{font-weight:500;letter-spacing:-.02em;font-size:18px;line-height:1.2;max-width:18em}
-.clip small{font-size:14.5px;color:var(--soft)}
-.prog{margin:0 var(--pad);height:1px;background:#ffffff1f;position:relative;overflow:hidden}
+.clip em{position:absolute;left:16px;top:14px;font:600 12px/1 "Mona Sans",sans-serif;letter-spacing:.12em;font-style:normal;color:#fff;opacity:.8;z-index:2}
+.clip i{position:absolute;left:var(--px,50%);top:var(--py,50%);width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;background:#fff3e2;display:grid;place-items:center;transform:scale(.5);opacity:0;transition:left .16s linear,top .16s linear,transform .55s var(--ease),opacity .4s;z-index:2;font:600 13px/1 "Mona Sans",sans-serif;color:#14100a;letter-spacing:.02em}
+.clip i:after{content:"Play"}
+.clip.on i{transform:scale(.82);opacity:1}.clip.on:hover i{transform:none}
+.clip .cap{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#watch .foot{display:grid;grid-template-columns:auto 1fr;align-items:end;gap:10px 40px;padding:0 var(--pad)}
+.big-n{display:flex;align-items:baseline;gap:10px;font:500 clamp(56px,7vw,120px)/.8 "Mona Sans",sans-serif;letter-spacing:-.06em;font-variant-numeric:tabular-nums}
+.big-n b{font-weight:500;-webkit-text-stroke:1.2px var(--ink);color:transparent}
+.big-n span{font-size:.22em;letter-spacing:.04em;color:var(--dim)}
+.ttl{justify-self:end;text-align:right;min-width:0}
+.ttl p{overflow:hidden;line-height:1.15}
+.ttl span{display:inline-block;transition:transform .7s var(--ease),opacity .5s}
+.ttl .t1{font:500 clamp(22px,2vw,34px)/1.15 "Mona Sans",sans-serif;letter-spacing:-.03em}
+.ttl .t2{color:var(--soft);font-size:15px;margin-top:6px}
+.ttl.out span{transform:translateY(110%);opacity:0;transition-duration:.28s}
+.ttl.in span{transform:translateY(-110%);opacity:0;transition:none}
+.prog{grid-column:1/-1;height:1px;background:#ffffff1f;position:relative;overflow:hidden}
 .prog i{position:absolute;inset:0;background:var(--ink);transform-origin:left;transform:scaleX(var(--p,0))}
 @media(hover:none){.clip{cursor:pointer}}
 
@@ -205,6 +217,18 @@ html:not(.ready) #beats{visibility:hidden}
 .door p.one{font-size:18.5px;line-height:1.35;color:#e9e0d3;margin-bottom:22px;max-width:22em}
 .door .btn{background:var(--c);color:#14100a}
 .door .row{align-self:start}
+.btn .ic{width:18px;height:18px;flex:none;margin:-2px 0 0 -4px}
+.door .row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.badge{display:inline-flex;align-items:center;gap:10px;height:54px;padding:0 16px 0 13px;border-radius:var(--r);background:#050505;color:#fff;text-decoration:none;box-shadow:inset 0 0 0 1px #ffffff3a,0 14px 30px -18px #000;transition:transform .35s var(--ease),box-shadow .3s,background-color .3s;will-change:transform}
+.badge .ic{width:24px;height:24px;flex:none}
+.badge>span{display:flex;flex-direction:column;gap:3px;text-align:left}
+.badge small{font:500 9.5px/1 "Mona Sans",sans-serif;letter-spacing:.07em;text-transform:uppercase;opacity:.78}
+.badge b{font:600 17.5px/1 "Mona Sans",sans-serif;letter-spacing:-.025em;white-space:nowrap}
+.badge.go:hover{box-shadow:inset 0 0 0 1px var(--c),0 18px 40px -16px var(--c);background:#0b0b0b}
+.badge.go:active{transform:scale(.97)}
+.badge.soon{cursor:default;color:#ffffffb0;box-shadow:inset 0 0 0 1px #ffffff1f;background:#0a0a0a;position:relative}
+.badge.soon .ic{filter:saturate(.75);opacity:.85}
+.door .facts .line{color:inherit}
 .door .facts{color:var(--soft);font-size:15px;line-height:1.45;margin-top:18px;max-width:30em}
 @media(hover:hover) and (min-width:901px){.doors:has(.door:nth-child(1):hover){grid-template-columns:1.5fr .8fr .8fr}.doors:has(.door:nth-child(2):hover){grid-template-columns:.8fr 1.5fr .8fr}.doors:has(.door:nth-child(3):hover){grid-template-columns:.8fr .8fr 1.5fr}.door:hover .pic img{transform:scale(1.04)}}
 #me{background:var(--ink);color:#14100a;min-height:100svh}
@@ -237,7 +261,7 @@ dialog[open]{animation:grow .45s var(--ease)}
 
 /* phones and narrow windows */
 @media(max-width:900px),(max-aspect-ratio:19/20){
- header{flex-wrap:wrap;padding-top:6px;padding-bottom:0;row-gap:0}header nav{width:100%;justify-content:space-between;gap:8px;font-size:15.5px;order:3;margin:0}header nav a[href="#watch"]{display:none}
+ header{flex-wrap:wrap;padding-top:6px;padding-bottom:0;row-gap:0}header nav{width:100%;justify-content:space-between;gap:8px;font-size:15.5px;order:3;margin:0}header nav a[href="#watch"]{display:none}.past header:before{inset:0 0 -22px;background:linear-gradient(#0a0b0e 72%,#0a0b0e00)}.light header:before{background:linear-gradient(#fff3e2 72%,#fff3e200)}
  #snd{margin-left:auto}
  #top .foot{flex-direction:column;align-items:flex-start;gap:10px}
  .cue{display:none}
@@ -250,7 +274,10 @@ dialog[open]{animation:grow .45s var(--ease)}
  #hopper .say>p#hopsay{font-size:16.5px;min-height:2.7em;margin:6px 0 0}#hopper .row{gap:4px 18px}
  #watch{height:auto!important}#watch .pin{position:relative;height:auto;padding:90px 0 60px}
  #watch .head{flex-direction:column;align-items:flex-start}#watch .nav{align-items:flex-start;text-align:left}
- .track{overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:var(--pad);scrollbar-width:none;transform:none!important}
+ .stage3d{perspective:none;display:block}
+ .track{overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:var(--pad);scrollbar-width:none;transform:none!important;padding:0 var(--pad)}
+ .clip{transform:none!important}.clip .v:before{opacity:0!important}
+ #watch .foot{grid-template-columns:1fr}.ttl{justify-self:start;text-align:left}.big-n{display:none}
  .track::-webkit-scrollbar{display:none}
  .clip{scroll-snap-align:start;--h:62svh}.clip.wide{--h:auto}.clip.wide .v{height:auto;width:86vw}
  .doors{grid-template-columns:1fr;grid-template-rows:none;row-gap:16px;min-height:0}
@@ -338,7 +365,7 @@ dialog[open]{animation:grow .45s var(--ease)}
   </form>
   <div class="tries"><span>A demo. Nothing is sent.</span><span class="nw">Try <button type="button" data-fill="My password is Monsoon@2026, why can’t I log in?">a password</button> or <button type="button" data-fill="Is 1234 5678 9012 3456 a real card?">a fake number</button></span></div>
   <p class="status" id="shieldsay" role="status"></p>
-  <div class="row"><a class="btn" href="https://github.com/Adarshagnihotri0/bhavishya-shield/releases/latest/download/Bhavishya-Shield.dmg">Download for Mac</a><a class="line" href="#try">What it needs</a></div>
+  <div class="row"><a class="btn" href="https://github.com/Adarshagnihotri0/bhavishya-shield/releases/latest/download/Bhavishya-Shield.dmg"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><span class="lbl">Download for Mac</span></a><a class="line" href="#try">What it needs</a></div>
 </div></div></section>
 
 <section id="hopper" class="chapter"><div class="stage"><div class="say">
@@ -346,14 +373,15 @@ dialog[open]{animation:grow .45s var(--ease)}
   <ol class="sr"><li>See who’s around you.</li><li>Talk to the people nearby. Phones connect to each other directly.</li><li>In trouble? SOS shares your area in nearby place chats. It doesn’t call 112 for you.</li><li>And the world, when you’re online.</li></ol>
   <p class="name">Hopper</p>
   <p class="lead">Chat with the people around you, with or without a network.</p>
-  <div class="row"><a class="btn" href="https://github.com/hopper-social/hopper/releases">Get Hopper for Android</a><button class="line" type="button" data-play="hopper.mp4" data-title="A walk through Hopper">Watch the walkthrough</button></div>
+  <div class="row"><a class="btn" href="https://github.com/hopper-social/hopper/releases"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span class="lbl">Get Hopper on GitHub</span></a><button class="line" type="button" data-play="hopper.mp4" data-title="A walk through Hopper">Watch the walkthrough</button></div>
   <p class="note">An early version. Both phones need Hopper.</p>
 </div></div></section>
 
 <section id="watch" class="solid">
  <div class="pin">
+  <div class="amb" aria-hidden="true"><img alt=""><img alt=""></div>
   <div class="head"><div><p class="kicker">Recordings</p><h2>See them in real hands.</h2></div><div class="nav"><p>Real phones and a real Mac. Tap one to watch it in full.</p><div class="ctl"><span class="count"><b>01</b> / 08</span><button type="button" class="arrow" id="rprev" aria-label="Previous video">&larr;</button><button type="button" class="arrow" id="rnext" aria-label="Next video">&rarr;</button></div></div></div>
-  <div class="track" id="track">
+  <div class="stage3d"><div class="track" id="track">
     <button class="clip wide" data-play="tour.mp4" data-title="Bhavishya Shield on a Mac" data-wide><span class="v"><video data-src="tour-loop.mp4" poster="media/tour.webp" muted loop playsinline preload="none"></video><i aria-hidden="true"></i><em>01</em></span><span class="cap"><b>Shield on a Mac, a short tour</b><small>Bhavishya Shield · silent</small></span></button>
     <button class="clip" data-play="one-take.mp4" data-title="One request, one take"><span class="v"><video data-src="one-take-loop.mp4" poster="media/one-take.webp" muted loop playsinline preload="none"></video><i aria-hidden="true"></i><em>02</em></span><span class="cap"><b>One request, one take</b><small>Bhavishya · with sound</small></span></button>
     <button class="clip" data-play="poster.mp4" data-title="A poster, made and sent"><span class="v"><video data-src="poster-loop.mp4" poster="media/poster.webp" muted loop playsinline preload="none"></video><i aria-hidden="true"></i><em>03</em></span><span class="cap"><b>A poster, made and sent</b><small>Bhavishya · with sound</small></span></button>
@@ -362,17 +390,17 @@ dialog[open]{animation:grow .45s var(--ease)}
     <button class="clip" data-play="song.mp4" data-title="A friend texts a song. It plays." data-link="https://www.instagram.com/reel/Dg8hylYyPT9/"><span class="v"><video data-src="song-loop.mp4" poster="media/song.webp" muted loop playsinline preload="none"></video><i aria-hidden="true"></i><em>06</em></span><span class="cap"><b>A friend texts a song. It plays.</b><small>Bhavishya · silent here</small></span></button>
     <button class="clip" data-play="shield.mp4" data-title="Shield in 30 seconds"><span class="v"><video data-src="shield-loop.mp4" poster="media/shield-reel.webp" muted loop playsinline preload="none"></video><i aria-hidden="true"></i><em>07</em></span><span class="cap"><b>Shield in 30 seconds</b><small>Bhavishya Shield · silent here</small></span></button>
     <button class="clip" data-play="hopper.mp4" data-title="A walk through Hopper"><span class="v"><video data-src="hopper-loop.mp4" poster="media/hopper.webp" muted loop playsinline preload="none"></video><i aria-hidden="true"></i><em>08</em></span><span class="cap"><b>A walk through Hopper</b><small>Hopper · silent here</small></span></button>
-  </div>
-  <div class="prog" aria-hidden="true"><i></i></div>
+  </div></div>
+  <div class="foot"><div class="big-n" aria-hidden="true"><b>01</b><span>/ 08</span></div><div class="ttl" aria-live="polite"><p class="t1"><span></span></p><p class="t2"><span></span></p></div><div class="prog" aria-hidden="true"><i></i></div></div>
  </div>
 </section>
 
 <section id="try" class="solid">
   <div class="head"><div><p class="kicker">Downloads</p><h2>Get the apps.</h2></div><p>Two for Android, one for the Mac.</p></div>
   <div class="doors">
-    <article class="door" style="--c:var(--amber)"><a class="pic" href="https://bhavishya.site/" tabindex="-1" aria-hidden="true"><img src="media/door-bhavishya.webp" alt="" loading="lazy" width="900" height="1000"></a><div class="txt"><p class="tag">Android · In testing</p><h3>Bhavishya</h3><p class="one">Say what you need, and your phone does it.</p><div class="row"><a class="btn" href="https://bhavishya.site/">Visit bhavishya.site</a><a class="line" href="https://www.instagram.com/bhavishya.app/">Instagram</a></div><p class="facts">14 languages. Coming soon to Google Play.</p></div></article>
-    <article class="door" style="--c:var(--teal)"><a class="pic" href="https://github.com/Adarshagnihotri0/bhavishya-shield" tabindex="-1" aria-hidden="true"><img src="media/door-shield.webp" alt="" loading="lazy" width="900" height="1000"></a><div class="txt"><p class="tag">Mac · <span id="sver">Version 2.21.1</span></p><h3>Bhavishya Shield</h3><p class="one">Keeps your private details out of AI chats.</p><div class="row"><a class="btn" href="https://github.com/Adarshagnihotri0/bhavishya-shield/releases/latest/download/Bhavishya-Shield.dmg">Download for Mac</a><a class="line" href="https://github.com/Adarshagnihotri0/bhavishya-shield">How to install</a></div><p class="facts">Free for personal use. Needs macOS 11 and Chrome 116 or later. You add the Chrome helper by hand, once.</p></div></article>
-    <article class="door" style="--c:var(--yellow)"><a class="pic" href="https://github.com/hopper-social/hopper/releases" tabindex="-1" aria-hidden="true"><img src="media/door-hopper.webp" alt="" loading="lazy" width="900" height="1000"></a><div class="txt"><p class="tag">Android · Early version</p><h3>Hopper</h3><p class="one">Chat with the people around you, with or without a network.</p><div class="row"><a class="btn" href="https://github.com/hopper-social/hopper/releases">Get it for Android</a><a class="line" href="https://www.instagram.com/hopper_social/">Instagram</a></div><p class="facts">Free. Opens GitHub: download the APK and allow the install. Needs Hopper on both phones. Delivery isn’t guaranteed.</p></div></article>
+    <article class="door" style="--c:var(--amber)"><a class="pic" href="https://bhavishya.site/" tabindex="-1" aria-hidden="true"><img src="media/door-bhavishya.webp" alt="" loading="lazy" width="900" height="1000"></a><div class="txt"><p class="tag">Android · In testing</p><h3>Bhavishya</h3><p class="one">Say what you need, and your phone does it.</p><div class="row"><a class="badge go" href="https://bhavishya.site/"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9.2"/><path d="M2.8 12h18.4M12 2.8c2.6 2.6 3.9 5.7 3.9 9.2s-1.3 6.6-3.9 9.2c-2.6-2.6-3.9-5.7-3.9-9.2S9.4 5.4 12 2.8z"/></svg><span><small>Try it on</small><b>bhavishya.site</b></span></a><span class="badge soon" aria-label="Coming soon on Google Play"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="#00a0ff" d="M3.9 1.9 13.6 12l-9.7 10.1c-.3-.2-.5-.6-.5-1.1V3c0-.5.2-.9.5-1.1z"/><path fill="#00e676" d="M3.9 1.9c.4-.3 1-.3 1.6 0l11.3 6.5-3.2 3.6z"/><path fill="#ff3d57" d="M13.6 12l3.2 3.6-11.3 6.5c-.6.3-1.2.3-1.6 0z"/><path fill="#ffc400" d="m16.8 8.4 3.5 2c1.1.6 1.1 2.6 0 3.2l-3.5 2-3.2-3.6z"/></svg><span><small>Coming soon on</small><b>Google Play</b></span></span></div><p class="facts">14 languages. Follow along on <a class="line" href="https://www.instagram.com/bhavishya.app/">Instagram</a>.</p></div></article>
+    <article class="door" style="--c:var(--teal)"><a class="pic" href="https://github.com/Adarshagnihotri0/bhavishya-shield" tabindex="-1" aria-hidden="true"><img src="media/door-shield.webp" alt="" loading="lazy" width="900" height="1000"></a><div class="txt"><p class="tag">Mac · <span id="sver">Version 2.21.1</span></p><h3>Bhavishya Shield</h3><p class="one">Keeps your private details out of AI chats.</p><div class="row"><a class="badge go" href="https://github.com/Adarshagnihotri0/bhavishya-shield/releases/latest/download/Bhavishya-Shield.dmg"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><span><small>Download for</small><b>macOS</b></span></a><a class="line" href="https://github.com/Adarshagnihotri0/bhavishya-shield">How to install</a></div><p class="facts">Free for personal use. Needs macOS 11 and Chrome 116 or later. You add the Chrome helper by hand, once.</p></div></article>
+    <article class="door" style="--c:var(--yellow)"><a class="pic" href="https://github.com/hopper-social/hopper/releases" tabindex="-1" aria-hidden="true"><img src="media/door-hopper.webp" alt="" loading="lazy" width="900" height="1000"></a><div class="txt"><p class="tag">Android · Early version</p><h3>Hopper</h3><p class="one">Chat with the people around you, with or without a network.</p><div class="row"><a class="badge go" href="https://github.com/hopper-social/hopper/releases"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span><small>Download on</small><b>GitHub</b></span></a><a class="line" href="https://www.instagram.com/hopper_social/">Instagram</a></div><p class="facts">Free. An Android APK: download it and allow the install. Needs Hopper on both phones. Delivery isn’t guaranteed.</p></div></article>
   </div>
 </section>
 

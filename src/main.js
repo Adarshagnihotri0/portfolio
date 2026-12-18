@@ -19,11 +19,15 @@ const navA = $$('header nav a'), bar = $('header nav .bar'), cue = $('.cue');
 let watchTop = 1e9, meTop = 1e9, vh = innerHeight, tryTop = 1e9;
 /* the video row: on wide screens the section is pinned and scrolling travels along it */
 const track = $('#track'), cards = $$('#track .clip'), narrow = matchMedia('(max-width:900px),(max-aspect-ratio:19/20)');
-const reel = { shift: 0, h: 0, mid: [], on: -1, x: -1 };
+const reel = { shift: 0, h: 0, mid: [], w: [], on: -1, x: -1, sk: 0, lx: 0, lt: 0 };
 function measureReel() {
   const sec = $('#watch');
-  if (narrow.matches) { sec.style.height = ''; reel.shift = 0; }
-  else { reel.shift = Math.max(0, track.scrollWidth - innerWidth); const h = Math.round(innerHeight * 1.25 + reel.shift * 1.15); if (sec._h !== h) { sec._h = h; sec.style.height = h + 'px'; } }
+  if (narrow.matches) { sec.style.height = ''; reel.shift = 0; track.style.padding = ''; }
+  else {
+    const f = cards[0].offsetWidth, l = cards[cards.length - 1].offsetWidth;
+    track.style.paddingLeft = (innerWidth - f) / 2 + 'px'; track.style.paddingRight = (innerWidth - l) / 2 + 'px';
+    reel.shift = Math.max(0, track.scrollWidth - innerWidth); const h = Math.round(innerHeight * 1.2 + reel.shift * 1.1); if (sec._h !== h) { sec._h = h; sec.style.height = h + 'px'; }
+  }
   reel.mid = cards.map(c => c.offsetLeft + c.offsetWidth / 2);
 }
 function measure() {
@@ -74,21 +78,41 @@ function chrome(y, T) {
 }
 
 let lastY = -1, py = 999, still2 = 0;
-const countB = $('#watch .count b'), prog = $('#watch .prog');
+const bigN = $('#watch .big-n b'), prog = $('#watch .prog'), ttl = $('#watch .ttl'), amb = $$('#watch .amb img'); let ambK = 0, ttlT = 0;
+function caption(c) {
+  const set = () => { ttl.querySelector('.t1 span').textContent = c.querySelector('.cap b').textContent; ttl.querySelector('.t2 span').textContent = c.querySelector('.cap small').textContent; };
+  if (still || !ttl.querySelector('.t1 span').textContent) { set(); return; }
+  clearTimeout(ttlT); ttl.classList.add('out');
+  ttlT = setTimeout(() => { set(); ttl.classList.remove('out'); ttl.classList.add('in'); void ttl.offsetWidth; ttl.classList.remove('in'); }, 260);
+}
 function pickCard(i) {
-  if (i === reel.on) return; reel.on = i; countB.textContent = String(i + 1).padStart(2, '0');
+  if (i === reel.on) return; reel.on = i; bigN.textContent = String(i + 1).padStart(2, '0');
   cards.forEach((c, k) => {
     const v = c.querySelector('video'), near = Math.abs(k - i) <= 1; c.classList.toggle('on', k === i);
     if (near && !v.src) { v.src = M(v.dataset.src); v.preload = 'auto'; }
     if (k === i && !still) v.play().catch(() => { }); else v.pause();
   });
+  caption(cards[i]);
+  /* the room behind the row takes the colour of the film in front */
+  const img = amb[ambK = 1 - ambK]; img.src = cards[i].querySelector('video').poster; img.classList.add('on'); amb[1 - ambK].classList.remove('on');
 }
-function reelFrame(y) {
-  if (narrow.matches) return;
-  const p = reel.shift ? clamp((y - watchTop) / Math.max(1, reel.h - vh)) : 0, x = Math.round(p * reel.shift * 10) / 10;
-  if (x !== reel.x) { reel.x = x; track.style.transform = `translate3d(${-x}px,0,0)`; prog.style.setProperty('--p', p.toFixed(4)); }
-  if (y > watchTop - vh && y < watchTop + reel.h) { const c = innerWidth / 2 + x; let b = 0; reel.mid.forEach((m, k) => { if (Math.abs(m - c) < Math.abs(reel.mid[b] - c)) b = k; }); pickCard(b); }
-  else if (reel.on >= 0) { cards[reel.on].querySelector('video').pause(); reel.on = -1; }
+function reelFrame(y, time) {
+  if (narrow.matches || y < watchTop - vh || y > watchTop + reel.h) { if (reel.on >= 0 && (y < watchTop - vh || y > watchTop + reel.h)) { cards[reel.on].querySelector('video').pause(); reel.on = -1; } return; }
+  const p = reel.shift ? clamp((y - watchTop) / Math.max(1, reel.h - vh)) : 0, x = p * reel.shift;
+  /* cards lean with the speed of the scroll and settle when it stops */
+  const dt = Math.max(1, time - reel.lt), vel = (x - reel.lx) / dt; reel.lt = time; reel.lx = x;
+  reel.sk += (clamp(-vel * 2.2, -7, 7) - reel.sk) * .12; if (Math.abs(reel.sk) < .01) reel.sk = 0;
+  if (Math.abs(x - reel.x) < .05 && !reel.sk) return; reel.x = x;
+  track.style.transform = `translate3d(${(-x).toFixed(1)}px,0,0)`; prog.style.setProperty('--p', p.toFixed(4));
+  const c = innerWidth / 2 + x; let b = 0;
+  reel.mid.forEach((m, k) => {
+    const d = (m - c) / (innerWidth * .5), a = Math.abs(d), card = cards[k];
+    if (Math.abs(m - c) < Math.abs(reel.mid[b] - c)) b = k;
+    if (still) return;
+    card.style.transform = a > 2.4 ? '' : `translateZ(${(-Math.min(a, 1.6) * 200).toFixed(0)}px) rotateY(${(-Math.max(-1.4, Math.min(1.4, d)) * 17).toFixed(2)}deg) skewX(${reel.sk.toFixed(2)}deg)`;
+    card.style.setProperty('--dim', Math.min(.66, a * .6).toFixed(3));
+  });
+  pickCard(b);
 }
 track.addEventListener('scroll', () => { const c = track.scrollLeft + track.clientWidth / 2; let b = 0; reel.mid.forEach((m, k) => { if (Math.abs(m - c) < Math.abs(reel.mid[b] - c)) b = k; }); pickCard(b); }, { passive: true });
 const toCard = i => {
@@ -108,7 +132,10 @@ function loop(time) {
   if (film) { const on = y < watchTop; film.run(on); if (on) film.frame(time, T); }
   /* while the page moves, cards under a resting cursor must not react */
   if (Math.abs(y - lastY) > .5) { if (!root._sc) { root._sc = 1; root.classList.add('scrolling'); } still2 = time; } else if (root._sc && time - still2 > 180) { root._sc = 0; root.classList.remove('scrolling'); }
-  if (y !== lastY || film) { words(film ? film.t : T); chrome(y, film ? film.t : T); reelFrame(y); lastY = y; }
+  /* past the film (also after a reload or a deep link) the words follow the page, not the paused film */
+  const ft = film && y < watchTop ? film.t : T;
+  if (y !== lastY || film) { words(ft); chrome(y, ft); lastY = y; }
+  reelFrame(y, time);
   /* the menu steps out of the way while the Mac screen fills the window; it comes back near the top edge or with the keyboard */
   if (film) { const ft = film.t, q = ft > 2.82 && ft < 4.55 && py > 110 && !head.contains(document.activeElement); if (q !== root._q) { root._q = q; root.classList.toggle('quiet', q); } }
 }
@@ -150,7 +177,7 @@ guard({ caught: () => film && film.flash() });
 $('#snd').onclick = e => { const on = sound.toggle(); e.currentTarget.setAttribute('aria-pressed', on); e.currentTarget.querySelector('.lbl').textContent = on ? 'Sound on' : 'Sound'; };
 
 /* ---------- buttons lean towards the cursor and press in ---------- */
-if (!touch && !still) for (const b of $$('.btn,.line,#snd')) {
+if (!touch && !still) for (const b of $$('.btn,.badge.go,.line,#snd')) {
   let r = null;
   b.addEventListener('pointerenter', () => { r = b.getBoundingClientRect(); });
   b.addEventListener('pointermove', e => { if (!r) r = b.getBoundingClientRect(); const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2); b.style.transform = `translate(${(dx * .14).toFixed(1)}px,${(dy * .22).toFixed(1)}px)${b.classList.contains('press') ? ' scale(.96)' : ''}`; });
@@ -187,7 +214,7 @@ dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 
 /* ---------- the Mac download, from a phone ---------- */
 const mac = /Mac/.test(navigator.platform) && !(navigator.maxTouchPoints > 1);
-if (!mac) $$('a[href$=".dmg"]').forEach(a => { const u = a.href; a.textContent = 'Send link to my Mac'; a.addEventListener('click', e => { e.preventDefault(); if (navigator.share) navigator.share({ title: 'Bhavishya Shield for Mac', url: u }).catch(() => { }); else location.href = 'mailto:?subject=Bhavishya%20Shield%20for%20Mac&body=' + encodeURIComponent(u); }); });
+if (!mac) $$('a[href$=".dmg"]').forEach(a => { const u = a.href; const l = a.querySelector('.lbl'), sm = a.querySelector('small'), bb = a.querySelector('b'); if (l) l.textContent = 'Send link to my Mac'; else if (sm) { sm.textContent = 'Send the link to'; bb.textContent = 'your Mac'; } else a.textContent = 'Send link to my Mac'; a.addEventListener('click', e => { e.preventDefault(); if (navigator.share) navigator.share({ title: 'Bhavishya Shield for Mac', url: u }).catch(() => { }); else location.href = 'mailto:?subject=Bhavishya%20Shield%20for%20Mac&body=' + encodeURIComponent(u); }); });
 fetch('https://api.github.com/repos/Adarshagnihotri0/bhavishya-shield/releases/latest').then(r => r.ok ? r.json() : 0).then(j => { if (j && j.tag_name) $('#sver').textContent = 'Version ' + j.tag_name.replace(/^v/, ''); }).catch(() => { });
 
 window.__film = film; window.__go = v => { const y = toT(v); lenis ? lenis.scrollTo(y, { immediate: true }) : scrollTo(0, y); };
