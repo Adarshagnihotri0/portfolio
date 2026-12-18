@@ -113,13 +113,13 @@ export function makeFilm(canvas) {
   /* one screen, a list of clips, play only what is on */
   function deck(list, mat, scrub = false) {
     let now = -1, warm = false; const u = mat.uniforms;
-    if (scrub) list.forEach(c => c.v.addEventListener('seeked', () => { c.t.needsUpdate = true; }));
+    list.forEach(c => { if (scrub || c.scrub) c.v.addEventListener('seeked', () => { c.t.needsUpdate = true; }); });
     return {
       list, get now() { return now; },
       show(i) {
         if (i === now) return; const prev = now; now = i;
         u.a.value = prev < 0 ? list[i].t : list[prev].t; u.b.value = list[i].t; u.m.value = prev < 0 ? 1 : 0;
-        if (scrub) return;
+        if (scrub || list[i].scrub) return;
         if (prev >= 0) { const o = list[prev].v; setTimeout(() => { if (list[now].v !== o) o.pause(); }, 600); }
         list[i].v.currentTime = 0; list[i].v.play().catch(() => { });
       },
@@ -191,7 +191,8 @@ export function makeFilm(canvas) {
   const bez = new Mesh(flat(LW - .03, 1.85, .075), black); bez.position.set(0, .94, .0235);
   const SW = LW - .13, SH = SW / 1.6;
   const lsMat = screenShader(tex('m1.webp'));
-  const macClips = deck(['m1', 'm2', 'm3'].map(n => video(n + (small ? 's' : '') + '.mp4', n !== 'm3')), lsMat);
+  /* m5 to m7 are from an older reel (Walled): the catch in ChatGPT, Pip's moods, and the ladder by the Claude window. They follow the scroll. */
+  const macClips = deck([...['m1', 'm2', 'm3'].map(n => video(n + (small ? 's' : '') + '.mp4', n !== 'm3')), ...['m5', 'm6', 'm7'].map(n => Object.assign(video(n + '.mp4', false), { scrub: true }))], lsMat);
   const ls = new Mesh(flat(SW, SH, .03), lsMat); ls.position.set(0, .965, .0255); hinge.add(lid, bez, ls);
 
   /* where the screen is, once the lid is open: the Mac chapter's camera is written in screen units */
@@ -305,6 +306,9 @@ export function makeFilm(canvas) {
     MB(3.58, 0, -.35, 4.45, 0), MB(3.77, 0, -.37, 4.22, 0),         // text below: screen ends at 75% of the height
     MB(3.92, -.9, .06, 4.05, 0), MB(4.13, -.96, .06, 3.88, 0),       // text left: screen starts at 37%
     MB(4.29, .23, -.5, 3.05, 0), MB(4.47, .25, -.51, 2.88, 0),       // text below: Pip and the line about him
+    MB(4.62, -.9, .06, 4.05, 0), MB(4.8, -.96, .06, 3.88, 0),         // text left: the catch in ChatGPT
+    MB(4.95, 0, -.35, 4.45, 0), MB(5.13, 0, -.37, 4.22, 0),           // text below: seventeen moods
+    MB(5.28, 0, -.35, 4.45, 0), MB(5.5, .05, -.37, 4.18, 0),          // text below: the ladder at the right edge
     { t: S(2.82), p: V(3.62, 1.5, 4.9), l: V(4.62, .92, -.3), s: .19 },
     { t: S(3.5), p: V(4.1, 1.36, 4.75), l: V(4.64, .96, -.3), s: .19 },
     { t: S(4.0), p: V(.4, 1.9, 11.4), l: V(0, 2.1, 0), s: 0 },
@@ -329,13 +333,13 @@ export function makeFilm(canvas) {
     [3.16, .583, .726, .4, .118, .5], [3.46, .583, .726, .4, .118, .5],
     [3.58, .583, .764, .398, .122, .5], [3.78, .583, .764, .398, .122, .5],
     [3.92, .5, .532, .258, .176, .5], [4.14, .5, .532, .258, .176, .5],
-    [4.29, .583, .046, .4, .056, .5], [4.47, .583, .046, .4, .056, .5], [4.7, .583, .046, .5, .5, 0], [4.9, .5, .5, .5, .5, 0]];
+    [4.29, .583, .046, .4, .056, .5], [4.47, .583, .046, .4, .056, .5], [4.56, .5, .5, .5, .5, 0], [5.5, .5, .5, .5, .5, 0], [5.9, .5, .5, .5, .5, 0]];
   /* phones: what fills the width in each beat, panning along wide rows: [t, x, y, width] in screen units */
-  const TK = [[2.6, 0, 0, 2.77], [3.06, 0, 0, 2.77], [3.17, -.42, .39, 1.25], [3.45, .88, .39, 1.25], [3.58, -.4, .46, 1.25], [3.77, .86, .46, 1.25], [3.92, 0, .06, 1.5], [4.13, 0, .06, 1.5], [4.29, -.35, -.77, 1.35], [4.47, .72, -.77, 1.35], [4.9, .72, -.77, 1.35]];
+  const TK = [[2.6, 0, 0, 2.77], [3.06, 0, 0, 2.77], [3.17, -.42, .39, 1.25], [3.45, .88, .39, 1.25], [3.58, -.4, .46, 1.25], [3.77, .86, .46, 1.25], [3.92, 0, .06, 1.5], [4.13, 0, .06, 1.5], [4.29, -.35, -.77, 1.35], [4.47, .72, -.77, 1.35], [4.56, 0, .1, 1.5], [4.8, 0, .1, 1.5], [4.95, 0, 0, 2.77], [5.13, 0, 0, 2.77], [5.28, .62, -.1, 1.4], [5.5, .72, -.2, 1.4], [5.9, .72, -.2, 1.4]];
   const tk = [1, 2, 3].map(j => curve(TK.map(r => [r[0], r[j]])));
   const fc = [1, 2, 3, 4, 5].map(j => curve(F.map(r => [r[0], r[j]])));
   /* how dark the room is: the device takes the light */
-  const moodPts = [[0, 0], [.4, 0], [.9, .25], [2.0, .3], [2.6, .35], [2.86, 1], [4.5, 1], [S(2.82), .55], [S(3.6), .55], [S(3.75), .2], [S(6), .2]];
+  const moodPts = [[0, 0], [.4, 0], [.9, .25], [2.0, .3], [2.6, .35], [2.86, 1], [5.5, 1], [S(2.82), .55], [S(3.6), .55], [S(3.75), .2], [S(6), .2]];
   const mood = curve(moodPts);
 
   let W = 1, HH = 1, t = 0, T = 0, mx = 0, my = 0, smx = 0, smy = 0, cut = 1, power = null, last = 0, clock = 0, running = true;
@@ -345,7 +349,7 @@ export function makeFilm(canvas) {
   size(); addEventListener('resize', size);
   addEventListener('pointermove', e => { mx = e.clientX / W - .5; my = e.clientY / HH - .5; }, { passive: true });
 
-  const macW = x => ramp(x, 2.62, 2.86) * (1 - ramp(x, 4.47, 4.8));
+  const macW = x => ramp(x, 2.62, 2.86) * (1 - ramp(x, 5.5, 5.82));
   const hopW = x => ramp(x, HOP0 - .02, HOP0 + .16) * (1 - ramp(x, HOP1 - .3, HOP1 - .02));
   function place() {
     const o = old(t), A0 = W / HH, tall = A0 < .95;
@@ -429,7 +433,7 @@ export function makeFilm(canvas) {
     /* each recording runs across its beat as you scroll: [start, end] in film time */
     if (o < 2.3) { const W = [[1.0, 1.29], [1.31, 1.45], [1.47, 1.665], [1.69, 1.93]], i = o < 1.3 ? 0 : o < 1.46 ? 1 : o < 1.68 ? 2 : 3; phoneClips.show(i); phoneClips.seek((o - W[i][0]) / (W[i][1] - W[i][0])); }
     phoneClips.step(dt); lastO = o;
-    { if (o > 1.9 && o < 4.1) { macClips.show(t < 3.5 ? 0 : t < 3.84 ? 1 : t < 4.19 ? 2 : 0); macClips.step(dt); } else if (macClips.now >= 0 && !macClips.list[macClips.now].v.paused) macClips.stop(); }
+    { if (o > 1.9 && o < 4.1) { const mi = t < 3.5 ? 0 : t < 3.84 ? 1 : t < 4.19 ? 2 : t < 4.55 ? 0 : t < 4.88 ? 3 : t < 5.21 ? 4 : 5; macClips.show(mi); if (mi >= 3) { const w = [[4.56, 4.84], [4.9, 5.17], [5.23, 5.56]][mi - 3]; macClips.seek((t - w[0]) / (w[1] - w[0])); } macClips.step(dt); } else if (macClips.now >= 0 && !macClips.list[macClips.now].v.paused) macClips.stop(); }
     if (o > 1.5) macClips.warm();
     if (t > HOP0 - .1) { const k = t - HOP0, W = [[.2, .47], [.49, .715], [.735, .995], [1.015, 1.28]], i = k < .48 ? 0 : k < .725 ? 1 : k < 1.005 ? 2 : 3; hopClips.show(i); hopClips.seek((k - W[i][0]) / (W[i][1] - W[i][0])); hopClips.step(dt); }
     if (o > 3.9) hopClips.warm();

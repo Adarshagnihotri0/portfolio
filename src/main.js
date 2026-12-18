@@ -1,5 +1,5 @@
 import Lenis from 'lenis';
-import { $, $$, still, touch, clamp, ramp, media as M, S, END } from './util.js';
+import { $, $$, still, touch, clamp, ramp, media as M, S, END, MAC1 } from './util.js';
 import { makeFilm } from './film.js';
 import { guard } from './guard.js';
 import { sound } from './sound.js';
@@ -12,7 +12,7 @@ try { film = makeFilm($('#film')); } catch (e) { console.warn('3D is off:', e.me
 
 /* ---------- one loop: smooth scroll, then the film, then the words ---------- */
 const lenis = still || touch || !film ? null : new Lenis({ autoRaf: false, lerp: .09, wheelMultiplier: .9, syncTouch: false });
-const ch = [['#top', 0, .75], ['#bhavishya', .75, 2.1], ['#shield', 2.1, 2.68], ['#mac', 2.68, 4.68], ['#demo', 4.68, S(3.95)], ['#hopper', S(3.95), S(5.35)]].map(([s, a, b]) => ({ el: $(s), a, b, top: 0, h: 0 }));
+const ch = [['#top', 0, .75], ['#bhavishya', .75, 2.1], ['#shield', 2.1, 2.68], ['#mac', 2.68, MAC1], ['#demo', MAC1, S(3.95)], ['#hopper', S(3.95), S(5.35)]].map(([s, a, b]) => ({ el: $(s), a, b, top: 0, h: 0 }));
 const say = { top: $('#top .foot'), bhavishya: $('#bhavishya .say'), demo: $('#demo .say'), hopper: $('#hopper .say') };
 const beats = $$('#beats .beat').map(el => ({ el, a: +el.dataset.a, b: +el.dataset.b, i: -1, j: -1, o: -1, live: false }));
 const navA = $$('header nav a'), bar = $('header nav .bar'), cue = $('.cue');
@@ -138,7 +138,7 @@ function loop(time) {
   if (y !== lastY || film) { words(ft); chrome(y, ft); lastY = y; }
   reelFrame(y, time);
   /* the menu steps out of the way while the Mac screen fills the window; it comes back near the top edge or with the keyboard */
-  if (film) { const ft = film.t, q = ft > 2.82 && ft < 4.55 && py > 110 && !head.contains(document.activeElement); if (q !== root._q) { root._q = q; root.classList.toggle('quiet', q); } }
+  if (film) { const ft = film.t, q = ft > 2.82 && ft < MAC1 - .13 && py > 110 && !head.contains(document.activeElement); if (q !== root._q) { root._q = q; root.classList.toggle('quiet', q); } }
 }
 requestAnimationFrame(loop);
 

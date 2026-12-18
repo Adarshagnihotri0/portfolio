@@ -32,7 +32,7 @@ export function guard(hooks = {}) {
   const add = (el) => { log.append(el); while (log.children.length > 3) log.firstChild.remove(); };
   const bubble = (parts, cls) => {
     const p = document.createElement('p'); p.className = cls || '';
-    for (const [text, gone] of parts) { if (gone) { const m = document.createElement('mark'); m.innerHTML = LOCK; m.append(text + ' hidden'); p.append(m); } else p.append(text); }
+    for (const [text, gone] of parts) { if (gone) { const m = document.createElement('mark'); m.innerHTML = LOCK; m.append(text + ' redacted'); p.append(m); } else p.append(text); }
     add(p);
   };
   const reply = text => {
@@ -60,7 +60,7 @@ export function guard(hooks = {}) {
   $('#out').onclick = () => {
     const parts = []; let at = 0; for (const x of held.f) { if (x.i > at) parts.push([held.t.slice(at, x.i)]); parts.push([short(x.name), true]); at = x.i + x.v.length; }
     if (at < held.t.length) parts.push([held.t.slice(at)]);
-    bubble(parts); close(); box.value = ''; look(); tell.textContent = 'Your question went. The private part never left your Mac.'; sound.done();
+    bubble(parts); close(); box.value = ''; look(); tell.textContent = 'Sent with the private part redacted. It never left your Mac.'; sound.done();
     reply('I can help without that. ' + (held.f.some(x => /card/.test(x.name)) ? 'Declines are usually a bank block or a wrong expiry date.' : held.f.some(x => /password/.test(x.name)) ? 'Try “Forgot password” on the sign-in page.' : 'Check the key is active and has credit left.'));
   };
   $('#anyway').onclick = () => { bubble([[held.t]], 'risky'); close(); box.value = ''; look(); tell.textContent = 'Sent as it was. Shield warns you. You decide.'; sound.send(); reply('I can see your ' + short(held.f[0].name) + ' now. Please don’t share it in chats.'); };

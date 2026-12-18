@@ -29,7 +29,7 @@ export function curve(points) {
    the Mac chapter at 2.68 (D long) and the Hopper recording at old time 4.56 (E long).
    old(t) gives the time the rest of the film was written in; it simply waits while an added chapter plays.
    S(x) moves an old time to where it now sits. */
-export const D = 2, E = 1.6;
+export const D = 3, E = 1.6;
 export const MAC0 = 2.68, MAC1 = MAC0 + D;
 export const HOP_OLD = 4.56, HOP0 = HOP_OLD + D, HOP1 = HOP0 + E;
 export const old = t => t < MAC0 ? t : t < MAC1 ? MAC0 : t < HOP0 ? t - D : t < HOP1 ? HOP_OLD : t - D - E;
