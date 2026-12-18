@@ -63,7 +63,7 @@ export function guard(hooks = {}) {
     bubble(parts); close(); box.value = ''; look(); tell.textContent = 'Sent with the private part redacted. It never left your Mac.'; sound.done();
     reply('I can help without that. ' + (held.f.some(x => /card/.test(x.name)) ? 'Declines are usually a bank block or a wrong expiry date.' : held.f.some(x => /password/.test(x.name)) ? 'Try “Forgot password” on the sign-in page.' : 'Check the key is active and has credit left.'));
   };
-  $('#anyway').onclick = () => { bubble([[held.t]], 'risky'); close(); box.value = ''; look(); tell.textContent = 'Sent as it was. Shield warns you. You decide.'; sound.send(); reply('I can see your ' + short(held.f[0].name) + ' now. Please don’t share it in chats.'); };
+  $('#anyway').onclick = () => { bubble([[held.t]], 'risky'); close(); box.value = ''; look(); tell.textContent = 'Sent as it was. Shield warns you. You decide.'; sound.warn(); reply('I can see your ' + short(held.f[0].name) + ' now. Please don’t share it in chats.'); };
   ask.addEventListener('keydown', e => { if (e.key === 'Escape') { close(); box.focus({ preventScroll: true }); } });
   $$('[data-fill]').forEach(b => b.onclick = () => { box.value = b.dataset.fill; close(); tell.textContent = ''; look(); box.focus({ preventScroll: true }); box.setSelectionRange(0, 0); box.scrollLeft = 0; look(); sound.tick(); if (!still) $('#chat .field').animate([{ transform: 'scale(1.02)' }, { transform: 'none' }], { duration: 300, easing: 'ease-out' }); });
 }

@@ -149,7 +149,7 @@ Promise.race([Promise.all([document.fonts ? document.fonts.ready : 0, new Promis
     const gate = $('#gate');
     if (navigator.webdriver) return requestAnimationFrame(() => requestAnimationFrame(arrive));
     gate.hidden = false; $('#withsnd').focus({ preventScroll: true }); lenis && lenis.stop();
-    const enter = withSound => { if (gate.hidden) return; gate.hidden = true; if (withSound) flip(); lenis && lenis.start(); requestAnimationFrame(arrive); };
+    const enter = withSound => { if (gate.hidden) return; gate.hidden = true; if (withSound) { flip(); setTimeout(() => sound.pip('hello'), 500); } lenis && lenis.start(); requestAnimationFrame(arrive); };
     $('#withsnd').onclick = () => enter(true); $('#nosnd').onclick = () => enter(false);
   });
 
@@ -183,6 +183,7 @@ guard({ caught: () => film && film.flash() });
 /* ---------- sound, off until asked ---------- */
 const sndB = $('#snd'), flip = () => { const on = sound.toggle(); sndB.setAttribute('aria-pressed', on); return on; };
 sndB.onclick = flip;
+addEventListener('pip', e => sound.pip(e.detail));
 addEventListener('keydown', e => { if ((e.key === 'm' || e.key === 'M') && !e.metaKey && !e.ctrlKey && !/INPUT|TEXTAREA/.test(document.activeElement.tagName) && root.classList.contains('ready')) flip(); });
 /* ---------- colour: five looks to compare, remembered on this browser ---------- */
 const looks = $$('#look [data-t]');

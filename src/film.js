@@ -384,6 +384,15 @@ export function makeFilm(canvas) {
   size(); addEventListener('resize', size);
   addEventListener('pointermove', e => { mx = e.clientX / W - .5; my = e.clientY / HH - .5; }, { passive: true });
 
+  /* Pip's sounds land on the frame where they happen in the recording, only when scrolling forward */
+  const CUES = { 2: [], 3: [[.05, 'hello']], 4: [[.55, 'tink'], [.6, 'alert']], 5: [[.08, 'info']], 6: [[.08, 'knock']], 7: [[.22, 'rattle'], [.3, 'rattle'], [.42, 'clack'], [.52, 'tink'], [.57, 'tink'], [.62, 'tink'], [.7, 'clatter'], [.77, 'bonk'], [.9, 'grumble']] };
+  let cueI = -1, cueK = 0;
+  function cue(i, k) {
+    const id = i >= 3 ? i + 1 : t > 4.2 && t < 4.56 ? 3 : -1; if (id < 0) { cueI = -1; return; }
+    if (id !== cueI) { cueI = id; cueK = k; return; }
+    if (k > cueK && k - cueK < .25) for (const [at, n] of CUES[id] || []) if (cueK < at && k >= at) dispatchEvent(new CustomEvent('pip', { detail: n }));
+    cueK = k;
+  }
   const macW = x => ramp(x, 2.62, 2.86) * (1 - ramp(x, 5.85, 6.17));
   const hopW = x => ramp(x, HOP0 - .02, HOP0 + .16) * (1 - ramp(x, HOP1 - .3, HOP1 - .02));
   function place() {
@@ -468,7 +477,7 @@ export function makeFilm(canvas) {
     /* each recording runs across its beat as you scroll: [start, end] in film time */
     if (o < 2.3) { const W = [[1.0, 1.29], [1.31, 1.45], [1.47, 1.665], [1.69, 1.93]], i = o < 1.3 ? 0 : o < 1.46 ? 1 : o < 1.68 ? 2 : 3; phoneClips.show(i); phoneClips.seek((o - W[i][0]) / (W[i][1] - W[i][0])); }
     phoneClips.step(dt); lastO = o;
-    { if (o > 1.9 && o < 4.1) { const mi = t < 3.5 ? 0 : t < 3.84 ? 1 : t < 4.19 ? 2 : t < 4.55 ? 0 : t < 4.88 ? 3 : t < 5.21 ? 4 : t < 5.55 ? 5 : 6; macClips.show(mi); if (mi >= 3) { const w = [[4.56, 4.84], [4.9, 5.17], [5.23, 5.5], [5.57, 5.9]][mi - 3]; macClips.seek((t - w[0]) / (w[1] - w[0])); } macClips.step(dt); } else if (macClips.now >= 0 && !macClips.list[macClips.now].v.paused) macClips.stop(); }
+    { if (o > 1.9 && o < 4.1) { const mi = t < 3.5 ? 0 : t < 3.84 ? 1 : t < 4.19 ? 2 : t < 4.55 ? 0 : t < 4.88 ? 3 : t < 5.21 ? 4 : t < 5.55 ? 5 : 6; macClips.show(mi); if (mi >= 3) { const w = [[4.56, 4.84], [4.9, 5.17], [5.23, 5.5], [5.57, 5.9]][mi - 3]; const kk = (t - w[0]) / (w[1] - w[0]); macClips.seek(kk); cue(mi, kk); } else cue(mi, t < 4.19 ? 0 : (t - 4.26) / .27); macClips.step(dt); } else if (macClips.now >= 0 && !macClips.list[macClips.now].v.paused) macClips.stop(); }
     if (o > 1.5) macClips.warm();
     if (t > HOP0 - .1) { const k = t - HOP0, W = [[.2, .47], [.49, .715], [.735, .995], [1.015, 1.28]], i = k < .48 ? 0 : k < .725 ? 1 : k < 1.005 ? 2 : 3; hopClips.show(i); hopClips.seek((k - W[i][0]) / (W[i][1] - W[i][0])); hopClips.step(dt); }
     if (o > 3.9) hopClips.warm();
