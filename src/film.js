@@ -103,7 +103,7 @@ export function makeFilm(canvas) {
     fragmentShader: `uniform sampler2D a,b;uniform float m,amt,lift;uniform vec4 f;varying vec2 v;
       void main(){vec3 c=mix(texture2D(a,v).rgb,texture2D(b,v).rgb,m);
       vec2 d=max(abs(v-f.xy)-f.zw,0.)*vec2(1.6,1.);float k=smoothstep(0.,.07,length(d))*amt;
-      if(k>.001){vec3 s=mix(texture2D(a,v,3.4).rgb,texture2D(b,v,3.4).rgb,m);c=mix(c,s*.74,k);}
+      if(k>.001){vec3 s=mix(texture2D(a,v,1.7).rgb,texture2D(b,v,1.7).rgb,m);c=mix(c,s*.84,k);}
       c*=lift;gl_FragColor=vec4(c,1.);}`
   });
   const video = (src, loop = true) => {
@@ -326,10 +326,10 @@ export function makeFilm(canvas) {
   const cx = kc2(k => k.p.x), cy = kc2(k => k.p.y), cz = kc2(k => k.p.z), lx = kc2(k => k.l.x), ly = kc2(k => k.l.y), lz = kc2(k => k.l.z), cs = kc2(k => k.s === 'hero' ? 0 : k.s), cw = kc2(k => k.s === 'hero' ? 1 : 0);
   /* the lit part of the Mac screen, in its own picture coordinates (0..1, bottom left), for each beat */
   const F = [[2.6, .5, .5, .5, .5, 0], [2.9, .5, .5, .5, .5, 0], [3.06, .5, .5, .5, .5, 0],
-    [3.16, .583, .726, .4, .118, .72], [3.46, .583, .726, .4, .118, .72],
-    [3.58, .583, .764, .398, .122, .7], [3.78, .583, .764, .398, .122, .7],
-    [3.92, .5, .532, .258, .176, .7], [4.14, .5, .532, .258, .176, .7],
-    [4.29, .583, .046, .4, .056, .74], [4.47, .583, .046, .4, .056, .74], [4.7, .583, .046, .5, .5, 0], [4.9, .5, .5, .5, .5, 0]];
+    [3.16, .583, .726, .4, .118, .5], [3.46, .583, .726, .4, .118, .5],
+    [3.58, .583, .764, .398, .122, .5], [3.78, .583, .764, .398, .122, .5],
+    [3.92, .5, .532, .258, .176, .5], [4.14, .5, .532, .258, .176, .5],
+    [4.29, .583, .046, .4, .056, .5], [4.47, .583, .046, .4, .056, .5], [4.7, .583, .046, .5, .5, 0], [4.9, .5, .5, .5, .5, 0]];
   /* phones: what fills the width in each beat, panning along wide rows: [t, x, y, width] in screen units */
   const TK = [[2.6, 0, 0, 2.77], [3.06, 0, 0, 2.77], [3.17, -.42, .39, 1.25], [3.45, .88, .39, 1.25], [3.58, -.4, .46, 1.25], [3.77, .86, .46, 1.25], [3.92, 0, .06, 1.5], [4.13, 0, .06, 1.5], [4.29, -.35, -.77, 1.35], [4.47, .72, -.77, 1.35], [4.9, .72, -.77, 1.35]];
   const tk = [1, 2, 3].map(j => curve(TK.map(r => [r[0], r[j]])));

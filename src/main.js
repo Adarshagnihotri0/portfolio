@@ -78,6 +78,7 @@ function chrome(y, T) {
 }
 
 let lastY = -1, py = 999, still2 = 0;
+cards.forEach(c => { const a = c.querySelector('.cap small').textContent; c.style.setProperty('--c', /Shield/.test(a) ? '#63d6bf' : /Hopper/.test(a) ? '#ffd23f' : '#ffb35c'); });
 const bigN = $('#watch .big-n b'), prog = $('#watch .prog'), ttl = $('#watch .ttl'), amb = $$('#watch .amb img'); let ambK = 0, ttlT = 0;
 function caption(c) {
   const set = () => { ttl.querySelector('.t1 span').textContent = c.querySelector('.cap b').textContent; ttl.querySelector('.t2 span').textContent = c.querySelector('.cap small').textContent; };
@@ -144,7 +145,13 @@ requestAnimationFrame(loop);
 /* ---------- arrival: dark room, the city lights come on, then the words ---------- */
 const arrive = () => { if (root.classList.contains('ready')) return; root.classList.add('ready'); film && film.start(); };
 Promise.race([Promise.all([document.fonts ? document.fonts.ready : 0, new Promise(r => addEventListener('load', r, { once: true }))]), new Promise(r => setTimeout(r, 3500))])
-  .then(() => requestAnimationFrame(() => requestAnimationFrame(arrive)));
+  .then(() => {
+    const gate = $('#gate');
+    if (navigator.webdriver) return requestAnimationFrame(() => requestAnimationFrame(arrive));
+    gate.hidden = false; $('#withsnd').focus({ preventScroll: true }); lenis && lenis.stop();
+    const enter = withSound => { if (gate.hidden) return; gate.hidden = true; if (withSound) flip(); lenis && lenis.start(); requestAnimationFrame(arrive); };
+    $('#withsnd').onclick = () => enter(true); $('#nosnd').onclick = () => enter(false);
+  });
 
 /* ---------- moving around ---------- */
 const glide = y => lenis ? lenis.scrollTo(y, { duration: 1.9, easing: x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2 }) : scrollTo({ top: y, behavior: still ? 'auto' : 'smooth' });
@@ -174,10 +181,17 @@ if (land[location.hash] && film) addEventListener('load', () => setTimeout(() =>
 guard({ caught: () => film && film.flash() });
 
 /* ---------- sound, off until asked ---------- */
-$('#snd').onclick = e => { const on = sound.toggle(); e.currentTarget.setAttribute('aria-pressed', on); e.currentTarget.querySelector('.lbl').textContent = on ? 'Sound on' : 'Sound'; };
+const sndB = $('#snd'), flip = () => { const on = sound.toggle(); sndB.setAttribute('aria-pressed', on); return on; };
+sndB.onclick = flip;
+addEventListener('keydown', e => { if ((e.key === 'm' || e.key === 'M') && !e.metaKey && !e.ctrlKey && !/INPUT|TEXTAREA/.test(document.activeElement.tagName) && root.classList.contains('ready')) flip(); });
+/* ---------- colour: five looks to compare, remembered on this browser ---------- */
+const looks = $$('#look [data-t]');
+const setLook = t => { root.dataset.theme = t; looks.forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t)); try { localStorage.setItem('look', t); } catch (e) { } };
+let saved = 'night'; try { saved = localStorage.getItem('look') || 'night'; } catch (e) { }
+setLook(saved); looks.forEach(b => b.onclick = () => setLook(b.dataset.t));
 
 /* ---------- buttons lean towards the cursor and press in ---------- */
-if (!touch && !still) for (const b of $$('.btn,.badge.go,.line,#snd')) {
+if (!touch && !still) for (const b of $$('.btn,.badge.go,.line')) {
   let r = null;
   b.addEventListener('pointerenter', () => { r = b.getBoundingClientRect(); });
   b.addEventListener('pointermove', e => { if (!r) r = b.getBoundingClientRect(); const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2); b.style.transform = `translate(${(dx * .14).toFixed(1)}px,${(dy * .22).toFixed(1)}px)${b.classList.contains('press') ? ' scale(.96)' : ''}`; });
