@@ -23,28 +23,47 @@ export function find(t) {
   return out.sort((a, b) => a.i - b.i);
 }
 
+const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M7.5 10.5V8a4.5 4.5 0 0 1 9 0v2.5"/><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/></svg>';
+const WARN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 4 5v6.2c0 5 3.4 9.4 8 10.8 4.6-1.4 8-5.8 8-10.8V5z"/></svg>';
+const short = n => n.replace(/^an? /, '');
+const esc = t => t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 export function guard(hooks = {}) {
-  const form = $('#chat'), box = $('#say'), log = $('#log'), ask = $('#ask'), tell = $('#shieldsay'); let held = null;
+  const form = $('#chat'), box = $('#say'), log = $('#log'), ask = $('#ask'), tell = $('#shieldsay'), mirror = $('#chat .mirror'), spot = $('#spot'); let held = null, replyT = 0;
+  const add = (el) => { log.append(el); while (log.children.length > 3) log.firstChild.remove(); };
   const bubble = (parts, cls) => {
     const p = document.createElement('p'); p.className = cls || '';
-    for (const [text, gone] of parts) { const s = document.createElement(gone ? 'mark' : 'span'); s.textContent = text; p.append(s); }
-    log.append(p); while (log.children.length > 1) log.firstChild.remove();
+    for (const [text, gone] of parts) { if (gone) { const m = document.createElement('mark'); m.innerHTML = LOCK; m.append(text + ' hidden'); p.append(m); } else p.append(text); }
+    add(p);
   };
+  const reply = text => {
+    clearTimeout(replyT); const d = document.createElement('p'); d.className = 'bot typing'; d.innerHTML = '<i></i><i></i><i></i>'; add(d);
+    replyT = setTimeout(() => { d.className = 'bot'; d.textContent = text; }, still ? 0 : 900);
+  };
+  /* Shield reads along as you type, the way the app does */
+  const look = () => {
+    const t = box.value, f = find(t); let h = '', at = 0;
+    for (const x of f) { h += esc(t.slice(at, x.i)) + '<mark>' + esc(x.v) + '</mark>'; at = x.i + x.v.length; }
+    mirror.innerHTML = h + esc(t.slice(at)); mirror.style.transform = `translateX(${-box.scrollLeft}px)`;
+    form.classList.toggle('hit', f.length > 0);
+    spot.innerHTML = f.length ? WARN + 'Shield sees ' + [...new Set(f.map(x => x.name))].join(' and ') + '. Press send.' : '';
+  };
+  box.addEventListener('input', look); box.addEventListener('scroll', look); box.addEventListener('keyup', look); box.addEventListener('click', look); look();
   const close = () => { ask.hidden = true; form.classList.remove('held'); };
   form.addEventListener('submit', e => {
     e.preventDefault(); const t = box.value.trim(); if (!t) return; const f = find(t);
-    if (!f.length) { bubble([[t]]); box.value = ''; tell.textContent = 'Nothing private in that one. It went straight through.'; sound.send(); return; }
+    if (!f.length) { bubble([[t]]); box.value = ''; look(); tell.textContent = 'Nothing private in that one. It went straight through.'; sound.send(); reply('Sure, happy to help with that.'); return; }
     held = { t, f }; $('#found').textContent = 'Wait. That has ' + [...new Set(f.map(x => x.name))].join(' and ') + ' in it.';
     $('#what').textContent = f.map(x => x.v).join(', '); ask.hidden = false; form.classList.add('held'); sound.stop(); tell.textContent = ''; hooks.caught && hooks.caught();
     if (!still) form.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(-2px)' }, { transform: 'none' }], { duration: 340, easing: 'ease-out' });
     $('#out').focus({ preventScroll: true });
   });
   $('#out').onclick = () => {
-    const parts = []; let at = 0; for (const x of held.f) { if (x.i > at) parts.push([held.t.slice(at, x.i)]); parts.push(['removed', true]); at = x.i + x.v.length; }
+    const parts = []; let at = 0; for (const x of held.f) { if (x.i > at) parts.push([held.t.slice(at, x.i)]); parts.push([short(x.name), true]); at = x.i + x.v.length; }
     if (at < held.t.length) parts.push([held.t.slice(at)]);
-    bubble(parts); close(); box.value = ''; tell.textContent = 'Your question went. The private part never left.'; sound.done();
+    bubble(parts); close(); box.value = ''; look(); tell.textContent = 'Your question went. The private part never left your Mac.'; sound.done();
+    reply('I can help without that. ' + (held.f.some(x => /card/.test(x.name)) ? 'Declines are usually a bank block or a wrong expiry date.' : held.f.some(x => /password/.test(x.name)) ? 'Try “Forgot password” on the sign-in page.' : 'Check the key is active and has credit left.'));
   };
-  $('#anyway').onclick = () => { bubble([[held.t]], 'risky'); close(); box.value = ''; tell.textContent = 'Sent as it was. Shield warns you. You decide.'; sound.send(); };
+  $('#anyway').onclick = () => { bubble([[held.t]], 'risky'); close(); box.value = ''; look(); tell.textContent = 'Sent as it was. Shield warns you. You decide.'; sound.send(); reply('I can see your ' + short(held.f[0].name) + ' now. Please don’t share it in chats.'); };
   ask.addEventListener('keydown', e => { if (e.key === 'Escape') { close(); box.focus({ preventScroll: true }); } });
-  $$('[data-fill]').forEach(b => b.onclick = () => { box.value = b.dataset.fill; close(); tell.textContent = ''; box.focus({ preventScroll: true }); sound.tick(); });
+  $$('[data-fill]').forEach(b => b.onclick = () => { box.value = b.dataset.fill; close(); tell.textContent = ''; look(); box.focus({ preventScroll: true }); box.setSelectionRange(0, 0); box.scrollLeft = 0; look(); sound.tick(); if (!still) $('#chat .field').animate([{ transform: 'scale(1.02)' }, { transform: 'none' }], { duration: 300, easing: 'ease-out' }); });
 }
