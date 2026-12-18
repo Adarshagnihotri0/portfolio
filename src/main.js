@@ -1,0 +1,165 @@
+import Lenis from 'lenis';
+import { $, $$, still, touch, clamp, ramp, media as M, S, END } from './util.js';
+import { makeFilm } from './film.js';
+import { guard } from './guard.js';
+import { sound } from './sound.js';
+
+const root = document.documentElement;
+
+/* ---------- 3D ---------- */
+let film = null;
+try { film = makeFilm($('#film')); } catch (e) { console.warn('3D is off:', e.message); root.classList.add('flat'); }
+
+/* ---------- one loop: smooth scroll, then the film, then the words ---------- */
+const lenis = still || touch || !film ? null : new Lenis({ autoRaf: false, lerp: .09, wheelMultiplier: .9, syncTouch: false });
+const ch = [['#top', 0, .75], ['#bhavishya', .75, 2.1], ['#shield', 2.1, 2.68], ['#mac', 2.68, 4.68], ['#demo', 4.68, S(3.95)], ['#hopper', S(3.95), END]].map(([s, a, b]) => ({ el: $(s), a, b, top: 0, h: 0 }));
+const say = { top: $('#top .foot'), bhavishya: $('#bhavishya .say'), demo: $('#demo .say'), hopper: $('#hopper .say') };
+const beats = $$('#beats .beat').map(el => ({ el, a: +el.dataset.a, b: +el.dataset.b, i: -1, j: -1, o: -1, live: false }));
+const navA = $$('header nav a'), bar = $('header nav .bar'), cue = $('.cue');
+let watchTop = 1e9, meTop = 1e9, vh = innerHeight, tryTop = 1e9;
+function measure() {
+  vh = innerHeight;
+  for (const c of ch) { c.top = c.el.offsetTop; c.h = c.el.offsetHeight; }
+  watchTop = $('#watch').offsetTop; meTop = $('#me').offsetTop; tryTop = $('#try').offsetTop;
+  lastNav = -2;
+}
+measure(); addEventListener('resize', () => { measure(); lenis && lenis.resize(); }); addEventListener('load', measure);
+new ResizeObserver(measure).observe(document.body);
+
+const filmT = y => { let T = 0; for (const c of ch) if (y >= c.top - 1) T = c.a + (c.b - c.a) * clamp((y - c.top) / c.h); return T; };
+const set = (el, k, v) => { el.style.setProperty(k, v.toFixed(3)); };
+const op = (el, v) => { if (!el) return; const s = v.toFixed(3); if (el._o === s) return; el._o = s; el.style.opacity = s; el.style.pointerEvents = v < .4 ? 'none' : ''; };
+
+function words(T) {
+  for (const b of beats) {
+    const len = b.b - b.a, wi = Math.min(.07, len * .32), wo = Math.min(.04, len * .17);
+    const i = still ? (T >= b.a && T < b.b ? 1 : 0) : ramp(T, b.a, b.a + wi), j = still ? i : ramp(T, b.a + wi * .45, b.a + wi * 1.25), o = still ? (T >= b.b ? 1 : 0) : ramp(T, b.b - wo, b.b);
+    const live = i > .001 && o < .999;
+    if (live !== b.live) { b.live = live; b.el.classList.toggle('live', live); }
+    if (!live) continue;
+    if (Math.abs(i - b.i) > .002) { b.i = i; set(b.el, '--i', i); }
+    if (Math.abs(j - b.j) > .002) { b.j = j; set(b.el, '--j', j); }
+    if (Math.abs(o - b.o) > .002) { b.o = o; set(b.el, '--o', o); }
+  }
+}
+
+let lastNav = -2;
+function chrome(y, T) {
+  /* chapter controls appear when their shot is ready, and leave before the next one */
+  const endFade = c => 1 - clamp((y - (c.top + c.h - vh)) / (vh * .35));
+  op(say.top, film ? 1 - clamp((T - .16) / .06) : 1);
+  op(say.bhavishya, film ? Math.min(endFade(ch[1]), clamp((T - .6) / .06), 1 - clamp((T - 1.0) / .04)) : 1);
+  op(say.demo, film ? Math.min(endFade(ch[4]), clamp((T - S(2.74)) / .08)) : 1);
+  op(say.hopper, film ? Math.min(endFade(ch[5]), clamp((T - S(4.74)) / .08)) : 1);
+  if (cue) op(cue, 1 - clamp(T / .04));
+  /* the menu underline slides to the chapter on screen */
+  const mid = y + vh * .5;
+  const n = mid >= meTop ? -1 : mid >= tryTop ? 4 : mid >= watchTop ? 3 : mid >= ch[5].top ? 2 : mid >= ch[2].top ? 1 : mid >= ch[1].top ? 0 : -1;
+  if (n !== lastNav) {
+    lastNav = n; navA.forEach((a, i) => a.classList.toggle('on', i === n));
+    const a = navA[n]; bar.classList.toggle('on', !!a && a.offsetParent !== null);
+    if (a && a.offsetParent) { bar.style.width = a.offsetWidth + 'px'; bar.style.transform = `translateX(${a.offsetLeft}px)`; }
+  }
+  const past = y > watchTop - 60; if (past !== root._past) { root._past = past; root.classList.toggle('past', past); }
+  const light = y > meTop - 50; if (light !== root._light) { root._light = light; document.body.classList.toggle('light', light); }
+}
+
+let lastY = -1, py = 999;
+addEventListener('pointermove', e => { py = e.clientY; }, { passive: true });
+const head = $('header');
+function loop(time) {
+  requestAnimationFrame(loop);
+  if (lenis) lenis.raf(time);
+  const y = lenis ? lenis.scroll : scrollY;
+  const T = filmT(y);
+  if (film) { const on = y < watchTop; film.run(on); if (on) film.frame(time, T); }
+  if (y !== lastY || film) { words(film ? film.t : T); chrome(y, film ? film.t : T); lastY = y; }
+  /* the menu steps out of the way while the Mac screen fills the window; it comes back near the top edge or with the keyboard */
+  if (film) { const ft = film.t, q = ft > 2.82 && ft < 4.55 && py > 110 && !head.contains(document.activeElement); if (q !== root._q) { root._q = q; root.classList.toggle('quiet', q); } }
+}
+requestAnimationFrame(loop);
+
+/* ---------- arrival: dark room, the city lights come on, then the words ---------- */
+const arrive = () => { if (root.classList.contains('ready')) return; root.classList.add('ready'); film && film.start(); };
+Promise.race([Promise.all([document.fonts ? document.fonts.ready : 0, new Promise(r => addEventListener('load', r, { once: true }))]), new Promise(r => setTimeout(r, 3500))])
+  .then(() => requestAnimationFrame(() => requestAnimationFrame(arrive)));
+
+/* ---------- moving around ---------- */
+const glide = y => lenis ? lenis.scrollTo(y, { duration: 1.9, easing: x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2 }) : scrollTo({ top: y, behavior: still ? 'auto' : 'smooth' });
+/* a long jump fades through black instead of flying past every caption */
+const cover = $('#cover');
+function go(y) {
+  const from = lenis ? lenis.scroll : scrollY;
+  if (!film || still || Math.abs(y - from) < vh * 3.2) return glide(y);
+  cover.style.transition = 'opacity .3s ease'; cover.style.opacity = 1;
+  setTimeout(() => {
+    lenis ? lenis.scrollTo(y, { immediate: true, force: true }) : scrollTo(0, y); film.jump(filmT(y));
+    requestAnimationFrame(() => requestAnimationFrame(() => { cover.style.transition = 'opacity .7s ease'; cover.style.opacity = 0; }));
+  }, 320);
+}
+const land = { '#bhavishya': .9, '#shield': 2.45, '#hopper': S(4.95) };
+const toT = v => { const c = ch.find(c => v >= c.a && v <= c.b); return c.top + (v - c.a) / (c.b - c.a) * c.h; };
+$$('a[href^="#"]').forEach(a => a.addEventListener('click', e => {
+  const id = a.getAttribute('href'), el = $(id); if (!el) return; e.preventDefault();
+  go(film && land[id] ? toT(land[id]) : el.offsetTop); history.replaceState(null, '', id === '#top' ? location.pathname : id);
+}));
+if (land[location.hash] && film) addEventListener('load', () => setTimeout(() => go(toT(land[location.hash])), 300));
+
+/* keyboard: tabbing into a chapter's controls brings its shot on screen */
+[[say.bhavishya, .9], [say.demo, S(3.0)], [say.hopper, S(5.0)]].forEach(([el, v]) => el && el.addEventListener('focusin', () => { if (film && +el.style.opacity < .5) { const y = toT(v); lenis ? lenis.scrollTo(y, { immediate: true }) : scrollTo(0, y); film.jump(v); } }));
+
+/* ---------- Shield demo ---------- */
+guard({ caught: () => film && film.flash() });
+
+/* ---------- Hopper ---------- */
+const texts = ['I’m at the gate', 'No signal here', 'Come to row A']; let hi = 0;
+$('#hopsend').onclick = () => film && film.send(texts[hi++ % 3]);
+let apart = false;
+$('#far').onclick = e => { if (!film) return; apart = !apart; if (apart) film.spread(); else film.reset(); e.currentTarget.textContent = apart ? 'Bring them back' : 'Move them apart'; $('#hopsay').textContent = apart ? 'Now everyone is out of range. Try sending.' : 'Back in range. Try sending.'; sound.tick(); };
+
+/* ---------- sound, off until asked ---------- */
+$('#snd').onclick = e => { const on = sound.toggle(); e.currentTarget.setAttribute('aria-pressed', on); e.currentTarget.querySelector('.lbl').textContent = on ? 'Sound on' : 'Sound'; };
+
+/* ---------- buttons lean towards the cursor and press in ---------- */
+if (!touch && !still) for (const b of $$('.btn,.line,#snd')) {
+  let r = null;
+  b.addEventListener('pointerenter', () => { r = b.getBoundingClientRect(); });
+  b.addEventListener('pointermove', e => { if (!r) r = b.getBoundingClientRect(); const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2); b.style.transform = `translate(${(dx * .14).toFixed(1)}px,${(dy * .22).toFixed(1)}px)${b.classList.contains('press') ? ' scale(.96)' : ''}`; });
+  b.addEventListener('pointerleave', () => { r = null; b.classList.remove('press'); b.style.transform = ''; });
+  b.addEventListener('pointerdown', () => { b.classList.add('press'); b.style.transform += ' scale(.96)'; });
+  b.addEventListener('pointerup', () => { b.classList.remove('press'); b.style.transform = b.style.transform.replace(' scale(.96)', ''); });
+}
+
+/* ---------- videos: moving previews, the card grows into the player ---------- */
+const dlg = $('#player'), big = $('#player video'), list = $$('.clip'); let cur = null;
+const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { const v = e.target; if (e.isIntersecting && !still) { if (!v.src) v.src = M(v.dataset.src); v.play().catch(() => { }); } else v.pause(); }), { threshold: .3 }) : null;
+$$('.clip video').forEach(v => { v.muted = true; io && io.observe(v); });
+for (const c of list) {
+  const v = c.querySelector('.v');
+  c.addEventListener('pointermove', e => { const r = v.getBoundingClientRect(); v.style.setProperty('--px', clamp(e.clientX - r.left, 30, r.width - 30) + 'px'); v.style.setProperty('--py', clamp(e.clientY - r.top, 30, r.height - 30) + 'px'); });
+  c.addEventListener('pointerleave', () => { v.style.removeProperty('--px'); v.style.removeProperty('--py'); });
+}
+function fill(b) {
+  cur = b; big.src = M(b.dataset.play); $('#ptitle').textContent = b.dataset.title; const a = $('#plink'); a.hidden = !b.dataset.link; if (b.dataset.link) a.href = b.dataset.link;
+  dlg.classList.toggle('wide', 'wide' in b.dataset); $('#pnext').hidden = !b.classList.contains('clip');
+  big.play().catch(() => { });
+}
+function open(b) {
+  const frame = b.querySelector('.v'), show = () => { fill(b); if (!dlg.open) dlg.showModal(); lenis && lenis.stop(); };
+  if (document.startViewTransition && frame && !still) {
+    frame.style.viewTransitionName = 'clip';
+    const tr = document.startViewTransition(() => { frame.style.viewTransitionName = ''; big.style.viewTransitionName = 'clip'; show(); });
+    tr.finished.finally(() => { big.style.viewTransitionName = ''; });
+  } else show();
+}
+$$('.clip,[data-play]').forEach(b => b.addEventListener('click', () => open(b)));
+$('#pnext').onclick = () => { const i = list.indexOf(cur); fill(list[(i + 1) % list.length]); };
+dlg.addEventListener('close', () => { lenis && lenis.start(); big.pause(); big.removeAttribute('src'); big.load(); });
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+
+/* ---------- the Mac download, from a phone ---------- */
+const mac = /Mac/.test(navigator.platform) && !(navigator.maxTouchPoints > 1);
+if (!mac) $$('a[href$=".dmg"]').forEach(a => { const u = a.href; a.textContent = 'Send link to my Mac'; a.addEventListener('click', e => { e.preventDefault(); if (navigator.share) navigator.share({ title: 'Bhavishya Shield for Mac', url: u }).catch(() => { }); else location.href = 'mailto:?subject=Bhavishya%20Shield%20for%20Mac&body=' + encodeURIComponent(u); }); });
+fetch('https://api.github.com/repos/Adarshagnihotri0/bhavishya-shield/releases/latest').then(r => r.ok ? r.json() : 0).then(j => { if (j && j.tag_name) $('#sver').textContent = 'Version ' + j.tag_name.replace(/^v/, ''); }).catch(() => { });
+
+window.__film = film; window.__go = v => { const y = toT(v); lenis ? lenis.scrollTo(y, { immediate: true }) : scrollTo(0, y); };
