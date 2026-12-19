@@ -186,8 +186,6 @@ guard({ caught: () => film && film.flash() });
 const sndB = $('#snd'), flip = () => { const on = sound.toggle(); sndB.setAttribute('aria-pressed', on); return on; };
 sndB.onclick = flip;
 addEventListener('cue', e => { const [who, n] = e.detail.split(':'); who === 'momo' ? sound.momo(n) : sound.pip(n); });
-/* a quiet tick under the pointer on anything you can press */
-if (!touch) document.addEventListener('pointerover', e => { const b = e.target.closest && e.target.closest('.btn,.badge.go,.line,.thing,.arrow,#look button,header nav a'); if (b && b !== document._hov) { document._hov = b; sound.ui('hover'); } else if (!b) document._hov = null; });
 addEventListener('keydown', e => { if ((e.key === 'm' || e.key === 'M') && !e.metaKey && !e.ctrlKey && !/INPUT|TEXTAREA/.test(document.activeElement.tagName) && root.classList.contains('ready')) flip(); });
 /* ---------- colour: five looks to compare, remembered on this browser ---------- */
 const looks = $$('#look [data-t]');

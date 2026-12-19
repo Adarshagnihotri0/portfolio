@@ -1,4 +1,4 @@
-/* Rain at the window, a far-off city, Pip's and Momo's own sounds and quiet interface ticks. Off until someone asks for it. */
+/* Pip's and Momo's own sounds and a soft notch as each line arrives. Off until someone asks for it. */
 import { media as M } from './util.js';
 let ctx, master, city, rg, on = false;
 
@@ -17,15 +17,7 @@ const gain = v => { const g = ctx.createGain(); g.gain.value = v; return g; };
 function build() {
   ctx = new (window.AudioContext || window.webkitAudioContext)();
   master = gain(0); master.connect(ctx.destination);
-  const far = noise(9, true), f1 = filter('lowpass', 240); city = gain(.2);
-  far.connect(f1).connect(city).connect(master); far.start();
-  /* the rain is a real recording (Mixkit, light rain loop), looped with a soft crossfade so the seam can't be heard */
-  rg = gain(0); const warm = filter('lowpass', 9000); rg.connect(warm).connect(master);
-  fetch(M('rain.mp3')).then(r => r.arrayBuffer()).then(a => ctx.decodeAudioData(a)).then(buf => {
-    const src = ctx.createBufferSource(); src.buffer = seamless(buf); src.loop = true; src.connect(rg); src.start();
-    rg.gain.setTargetAtTime(.6, ctx.currentTime, 1.2);
-    const gust = ctx.createOscillator(), gd = gain(.07); gust.frequency.value = .06; gust.connect(gd).connect(rg.gain); gust.start();
-  }).catch(() => { });
+  /* no bed under the film: every sound belongs to something on screen */
   loadMomo();
 }
 /* a loop with its tail faded into its head; the first and last bits (encoder padding) are dropped */
@@ -48,7 +40,7 @@ function ui(kind) {
   if (!on || !ctx) return; const now = ctx.currentTime; if (kind === 'hover' && now - lastUi < .07) return; lastUi = now;
   const o = ctx.createOscillator(), g = gain(0), t = now + .005, f = kind === 'notch' ? 300 : kind === 'card' ? 520 : 1900;
   o.type = kind === 'hover' ? 'sine' : 'triangle'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * (kind === 'notch' ? .78 : .86), t + .05);
-  const v = kind === 'hover' ? .012 : kind === 'notch' ? .05 : .035, len = kind === 'notch' ? .12 : .05;
+  const v = kind === 'hover' ? .012 : kind === 'notch' ? .025 : .03, len = kind === 'notch' ? .12 : .05;
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + len);
   const lp = filter('lowpass', kind === 'notch' ? 1200 : 4000); o.connect(g).connect(lp).connect(master); o.start(t); o.stop(t + len + .02);
 }
@@ -93,7 +85,7 @@ function pip(kind) {
 }
 export const sound = {
   toggle() { if (!ctx) build(); on = !on; ctx.resume(); master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, on ? .6 : .15); return on; },
-  power(v) { if (ctx) city.gain.setTargetAtTime(v ? .34 : .03, ctx.currentTime, v ? .8 : .25); },
+  power() { },
   pip, momo, ui, send() { pip('info'); }, hop() { blip(700, .12, .035, 900); },
   done() { pip('ok'); }, stop() { pip('alert'); }, warn() { pip('warn'); }, tick() { pip('pop'); }
 };
