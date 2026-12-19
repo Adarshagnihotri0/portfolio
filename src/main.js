@@ -192,6 +192,13 @@ const looks = $$('#look [data-t]');
 const setLook = t => { root.dataset.theme = t; looks.forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t)); try { localStorage.setItem('look', t); } catch (e) { } };
 let saved = 'night'; try { saved = localStorage.getItem('look') || 'night'; } catch (e) { }
 setLook(saved); looks.forEach(b => b.onclick = () => { setLook(b.dataset.t); sound.pip('pop'); });
+{ const look = $('#look'); let over = false, tT = 0;
+  const tuck = () => { clearTimeout(tT); tT = setTimeout(() => { if (!over && scrollY > 60) look.classList.add('tuck'); }, 900); };
+  addEventListener('scroll', () => { if (!over && scrollY > 60) look.classList.add('tuck'); }, { passive: true });
+  look.addEventListener('pointerenter', () => { over = true; look.classList.remove('tuck'); });
+  look.addEventListener('pointerleave', () => { over = false; tuck(); });
+  look.addEventListener('click', e => { if (look.classList.contains('tuck')) { e.preventDefault(); e.stopPropagation(); look.classList.remove('tuck'); tuck(); } }, true);
+  look.addEventListener('focusin', () => look.classList.remove('tuck')); look.addEventListener('focusout', tuck); }
 
 /* ---------- buttons lean towards the cursor and press in ---------- */
 if (!touch && !still) for (const b of $$('.btn,.badge.go,.line')) {

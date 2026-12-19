@@ -406,6 +406,13 @@ header nav .bar{background:var(--acc)}
 #look [data-t]:after{content:attr(aria-label);position:absolute;right:34px;top:50%;transform:translateY(-50%) translateX(6px);white-space:nowrap;font:600 11px/1 "Mona Sans",sans-serif;letter-spacing:.04em;color:#fff;background:#0b0c10e6;padding:6px 9px;border-radius:6px;opacity:0;pointer-events:none;transition:opacity .25s,transform .35s var(--ease)}
 #look [data-t]:hover:after{opacity:1;transform:translateY(-50%)}
 @media(max-width:900px){#look [data-t]:after{display:none}}
+
+/* the colour panel tucks into the edge once the page scrolls, leaving a small handle; hover or tap brings it back */
+#look{transition:opacity .6s,transform .55s var(--ease)}
+#look.tuck{transform:translate(calc(100% - 6px),-50%)}
+#look:before{content:"";position:absolute;left:3px;top:50%;width:3px;height:26px;margin-top:-13px;border-radius:2px;background:#ffffff80;opacity:0;transition:opacity .3s}
+#look.tuck:before{opacity:1}#look.tuck>*{opacity:0;transition:opacity .2s}#look>*{transition:opacity .3s .15s}
+@media(max-width:900px){#look.tuck{transform:translateY(calc(100% - 6px))}#look:before{left:50%;top:3px;width:26px;height:3px;margin:0 0 0 -13px}}
 </style>
 </head>
 <body>
