@@ -370,7 +370,7 @@ export function makeFilm(canvas) {
     [3.92, .5, .532, .258, .176, .5], [4.14, .5, .532, .258, .176, .5],
     [4.29, .583, .046, .4, .056, .5], [4.47, .583, .046, .4, .056, .5], [4.56, .5, .5, .5, .5, 0], [5.85, .5, .5, .5, .5, 0], [6.25, .5, .5, .5, .5, 0]];
   /* phones: what fills the width in each beat, panning along wide rows: [t, x, y, width] in screen units */
-  const TK = [[2.6, 0, 0, 2.77], [3.06, 0, 0, 2.77], [3.17, -.42, .39, 1.25], [3.45, .88, .39, 1.25], [3.58, -.4, .46, 1.25], [3.77, .86, .46, 1.25], [3.92, 0, .06, 1.5], [4.13, 0, .06, 1.5], [4.29, -.35, -.77, 1.35], [4.47, .72, -.77, 1.35], [4.56, 0, .1, 1.5], [4.8, 0, .1, 1.5], [4.95, .3, .2, 1.8], [5.13, .3, .2, 1.8], [5.28, .1, .2, 1.8], [5.5, .1, .2, 1.8], [5.61, .62, -.1, 1.4], [5.85, .72, -.2, 1.4], [6.25, .72, -.2, 1.4]];
+  const TK = [[2.6, 0, 0, 2.77], [3.06, 0, 0, 2.77], [3.17, -.42, .39, 1.25], [3.45, .88, .39, 1.25], [3.58, -.4, .46, 1.25], [3.77, .86, .46, 1.25], [3.92, 0, .06, 1.5], [4.13, 0, .06, 1.5], [4.29, -.35, -.77, 1.35], [4.47, .72, -.77, 1.35], [4.56, 0, .1, 1.5], [4.8, 0, .1, 1.5], [4.95, 0, .05, 2.77], [5.13, 0, .05, 2.77], [5.28, .1, .2, 1.8], [5.5, .1, .2, 1.8], [5.61, .62, -.1, 1.4], [5.85, .72, -.2, 1.4], [6.25, .72, -.2, 1.4]];
   const tk = [1, 2, 3].map(j => curve(TK.map(r => [r[0], r[j]])));
   const fc = [1, 2, 3, 4, 5].map(j => curve(F.map(r => [r[0], r[j]])));
   /* how dark the room is: the device takes the light */
@@ -380,7 +380,7 @@ export function makeFilm(canvas) {
   let W = 1, HH = 1, t = 0, T = 0, mx = 0, my = 0, smx = 0, smy = 0, cut = 1, power = null, last = 0, clock = 0, running = true;
   let q = 1, qNow = 1, restAt = 0, seen = 0, heroShift = 0, flashAt = -9, ready = 0, override = null, lastO = 0;
   const pos = V(), tgt = V();
-  function size() { W = innerWidth; HH = innerHeight; renderer.setPixelRatio(Math.max(.75, Math.min(devicePixelRatio || 1, touch && qNow === 1 ? 2.6 : 2) * qNow)); renderer.setSize(W, HH, false); camera.aspect = W / HH; camera.updateProjectionMatrix(); }
+  function size() { W = innerWidth; HH = innerHeight; renderer.setPixelRatio(Math.max(.75, Math.min(devicePixelRatio || 1, touch ? 2.4 : 2) * qNow)); renderer.setSize(W, HH, false); camera.aspect = W / HH; camera.updateProjectionMatrix(); }
   size(); addEventListener('resize', size);
   addEventListener('pointermove', e => { mx = e.clientX / W - .5; my = e.clientY / HH - .5; }, { passive: true });
 
@@ -451,9 +451,9 @@ export function makeFilm(canvas) {
     const rest = Math.abs(T - t) < .002;
     /* resting: draw at full sharpness (phones too), so the screens read crisp; moving: the adaptive level keeps it smooth */
     if (rest) { if (!restAt) restAt = clock; } else if (restAt) { restAt = 0; ringb = []; }
-    const want = restAt && clock - restAt > .3 ? 1 : q; if (want !== qNow) { qNow = want; size(); }
+    const want = touch ? q : restAt && clock - restAt > .3 ? 1 : q; if (want !== qNow) { qNow = want; size(); }
     if (rest) return;
-    if (ringb.length === 90 && avg > 20 && q > .55) { q *= .84; ringb = []; qNow = q; size(); if (probing) { probing = false; blockUp = clock + 40; } }
+    if (ringb.length === 90 && avg > 20 && q > (touch ? .85 : .55)) { q *= .84; ringb = []; qNow = q; size(); if (probing) { probing = false; blockUp = clock + 40; } }
     /* and steps back up when a slow moment (loading, a busy machine) has passed: try one notch, keep it only if frames stay smooth */
     else if (ringb.length === 90 && q < 1 && clock > blockUp && Math.max(...ringb) < 19 && avg < 17.4) { if (probing) probing = false; else { q = Math.min(1, q / .84); ringb = []; qNow = q; size(); probing = true; } }
     if (fps && seen % 15 === 0) fps.textContent = (1000 / avg).toFixed(0) + ' fps  worst ' + worst.toFixed(0) + 'ms  slow ' + slow + '  q ' + q.toFixed(2) + '  px ' + renderer.getPixelRatio().toFixed(2) + '  T ' + t.toFixed(2);

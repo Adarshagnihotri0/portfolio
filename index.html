@@ -414,6 +414,9 @@ header nav .bar{background:var(--acc)}
 #look.tuck:before{opacity:1}#look.tuck>*{opacity:0;transition:opacity .2s}#look>*{transition:opacity .3s .15s}
 .ready #look{transition:opacity .6s 2.8s,transform .55s var(--ease)}
 @media(max-width:900px),(max-aspect-ratio:19/20){#look{top:auto;bottom:14px;transform:none;flex-direction:row;padding:7px 10px;right:50%;margin-right:-115px}#look p{writing-mode:horizontal-tb;transform:none;margin:0 2px 0 0}#look .sep{width:1px;height:14px;margin:0 2px}#look.tuck{transform:translateY(calc(100% - 6px))}#look:before{left:50%;top:3px;width:26px;height:3px;margin:0 0 0 -13px}}
+
+/* phones: the film keeps only the big line, so nothing sits over the screens while scrolling */
+@media(max-width:900px) and (orientation:portrait){#beats .beat .small{display:none}}
 </style>
 </head>
 <body>
