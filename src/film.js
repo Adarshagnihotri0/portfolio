@@ -26,9 +26,9 @@ export function makeFilm(canvas) {
   const wc = document.createElement('canvas'); wc.width = 256; wc.height = 128; const wx = wc.getContext('2d'); wx.fillStyle = '#000'; wx.fillRect(0, 0, 256, 128);
   const wipe = new CanvasTexture(wc); wipe.minFilter = LinearFilter; wipe.generateMipmaps = false;
   const cityMat = new ShaderMaterial({
-    uniforms: { on: { value: null }, off: { value: null }, cut: { value: 1 }, dim: { value: 1 }, time: { value: 0 }, soft: { value: 0 }, rain: { value: 1 }, wipe: { value: wipe }, mist: { value: 1 } },
+    uniforms: { on: { value: null }, off: { value: null }, cut: { value: 1 }, dim: { value: 1 }, time: { value: 0 }, soft: { value: 0 }, rain: { value: 1 }, wipe: { value: wipe }, ga: { value: 0 }, gt: { value: new Color(1, 1, 1) }, mist: { value: 1 } },
     vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `uniform sampler2D on,off,wipe;uniform float cut,dim,time,soft,rain,mist;varying vec2 v;
+    fragmentShader: `uniform sampler2D on,off,wipe;uniform float cut,dim,time,soft,rain,mist,ga;uniform vec3 gt;varying vec2 v;
       vec3 h3(vec2 p){return fract(sin(vec3(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3)),dot(p,vec2(419.2,371.9))))*43758.5453);}
       /* beads that sit on the glass. Each is reborn now and then, as new rain lands. n: where on the bead (unit disc), z: mask, w: bead size */
       vec4 bead(vec2 P,float sc,float seed,float dens){
@@ -91,6 +91,7 @@ export function makeFilm(canvas) {
             c=mix(c,dc,d.z*rain);
           }
         }
+        c=mix(c,c*gt*1.7+gt*.035,ga);
         gl_FragColor=vec4(c*dim,1.);
         #include <colorspace_fragment>
       }`
@@ -148,7 +149,7 @@ export function makeFilm(canvas) {
   function deck(list, mat, scrub = false) {
     let now = -1, warm = false; const u = mat.uniforms;
     list.forEach(c => { if (scrub || c.scrub) c.v.addEventListener('seeked', () => { c.t.needsUpdate = true; }); });
-    return {
+  return {
       list, get now() { return now; },
       show(i) {
         if (i === now) return; const prev = now; now = i;
@@ -274,11 +275,11 @@ export function makeFilm(canvas) {
   const GAP = 1.04, TW = 7.5, EM = 480, LS = -23; let warmed = false;
   const wordMat = color => new ShaderMaterial({ transparent: true, depthWrite: false, side: 2, uniforms: { map: { value: null }, sx: { value: 0 }, sy: { value: 0 }, k: { value: 1 }, z: { value: 0 }, o: { value: 1 }, c: { value: new Color(color) } },
     vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: 'uniform sampler2D map;uniform float sx,sy,o,k,z;uniform vec3 c;varying vec2 v;void main(){vec2 p=vec2(v.x*k-z,v.y)-vec2(sx,sy);if(p.x<0.||p.x>1.||p.y<0.||p.y>1.)discard;float a=texture2D(map,p).a*o;if(a<.004)discard;float y=clamp((v.y-.16)/.62,0.,1.);gl_FragColor=vec4(c*mix(.84,1.04,smoothstep(0.,1.,y)),a);\n#include <colorspace_fragment>\n}' });
+    fragmentShader: 'uniform sampler2D map;uniform float sx,sy,o,k,z;uniform vec3 c;varying vec2 v;void main(){vec2 p=vec2(v.x*k-z,v.y)-vec2(sx,sy);if(p.x<0.||p.x>1.||p.y<0.||p.y>1.)discard;float a=texture2D(map,p).a*o;if(a<.004)discard;float y=clamp((v.y-.16)/.62,0.,1.);gl_FragColor=vec4(c*mix(.97,1.12,smoothstep(0.,1.,y)),a);\n#include <colorspace_fragment>\n}' });
   const unit = new PlaneGeometry(1, 1);
   function word(text, color) {
     const m = new Mesh(unit, wordMat(color)), cv = document.createElement('canvas'), w = { m, em: 1 }; m.renderOrder = 5;
-    w.draw = () => { const c = cv.getContext('2d'), F = '500 ' + EM + 'px "Mona Sans",sans-serif'; c.font = F; c.letterSpacing = LS + 'px'; const px = Math.ceil(c.measureText(text).width) + 36, k = Math.min(1, 4000 / px); cv.width = Math.ceil(px * k); cv.height = Math.ceil(EM * 1.12 * k); c.scale(k, k); c.font = F; c.letterSpacing = LS + 'px'; c.fillStyle = '#fff'; c.fillText(text, 8, EM * .84); const x = new CanvasTexture(cv); x.anisotropy = ANISO; if (m.material.uniforms.map.value) m.material.uniforms.map.value.dispose(); m.material.uniforms.map.value = x; w.em = px / EM; if (warmed) renderer.initTexture(x); };
+    w.draw = () => { const c = cv.getContext('2d'), F = '600 ' + EM + 'px "Mona Sans",sans-serif'; c.font = F; c.letterSpacing = LS + 'px'; const px = Math.ceil(c.measureText(text).width) + 36, k = Math.min(1, 4000 / px); cv.width = Math.ceil(px * k); cv.height = Math.ceil(EM * 1.12 * k); c.scale(k, k); c.font = F; c.letterSpacing = LS + 'px'; c.fillStyle = '#fff'; c.fillText(text, 8, EM * .84); const x = new CanvasTexture(cv); x.anisotropy = ANISO; if (m.material.uniforms.map.value) m.material.uniforms.map.value.dispose(); m.material.uniforms.map.value = x; w.em = px / EM; if (warmed) renderer.initTexture(x); };
     w.draw(); scene.add(m); return w;
   }
   const put = (w, x, base2, z, E) => { w.m.scale.set(w.em * E, 1.12 * E, 1); w.m.position.set(x + w.em * E / 2, base2 + (.84 - .56) * E, z); w.m.userData.E = E; };
@@ -551,6 +552,10 @@ export function makeFilm(canvas) {
   all.forEach(o => { o.visible = false; });
   const wake = () => { phoneClips.wake(); }; addEventListener('pointerdown', wake, { once: true }); addEventListener('keydown', wake, { once: true });
 
+  /* the colour looks tint the city outside the window only */
+  const GRADE = { night: [0, 1, 1, 1], paper: [.85, 1.1, .85, .6], dusk: [.8, .5, .7, 1.3], clay: [.75, 1.25, .7, .45], moss: [.7, .7, 1.15, .6] };
+  const grade = t => { const g = GRADE[t] || GRADE.night; cityMat.uniforms.ga.value = g[0]; cityMat.uniforms.gt.value.setRGB(g[1], g[2], g[3]); };
+  addEventListener('look', e => grade(e.detail)); grade(document.documentElement.dataset.theme);
   return {
     frame, send, layout,
     get t() { return t; },

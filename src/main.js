@@ -189,7 +189,7 @@ addEventListener('cue', e => { const [who, n] = e.detail.split(':'); who === 'mo
 addEventListener('keydown', e => { if ((e.key === 'm' || e.key === 'M') && !e.metaKey && !e.ctrlKey && !/INPUT|TEXTAREA/.test(document.activeElement.tagName) && root.classList.contains('ready')) flip(); });
 /* ---------- colour: five looks to compare, remembered on this browser ---------- */
 const looks = $$('#look [data-t]');
-const setLook = t => { root.dataset.theme = t; looks.forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t)); try { localStorage.setItem('look', t); } catch (e) { } };
+const setLook = t => { root.dataset.theme = t; dispatchEvent(new CustomEvent('look', { detail: t })); looks.forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t)); try { localStorage.setItem('look', t); } catch (e) { } };
 let saved = 'night'; try { saved = localStorage.getItem('look') || 'night'; } catch (e) { }
 setLook(saved); looks.forEach(b => b.onclick = () => { setLook(b.dataset.t); sound.pip('pop'); });
 { const look = $('#look'); let over = false, tT = 0;

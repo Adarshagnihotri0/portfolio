@@ -101,7 +101,7 @@ html:not(.ready) #beats{visibility:hidden}
 .beat{position:absolute;inset:0;visibility:hidden;--i:0;--j:0;--o:0}
 .beat.live{visibility:visible}
 .beat .big,.beat .small{position:absolute;top:50%;transform:translateY(-50%)}
-.beat .big{left:var(--pad);width:min(25vw,440px);font:500 clamp(34px,3.25vw,60px)/1.01 "Mona Sans",sans-serif;letter-spacing:-.047em;text-wrap:balance;
+.beat .big{left:var(--pad);width:min(25vw,440px);font:600 clamp(34px,3.25vw,60px)/1.01 "Mona Sans",sans-serif;letter-spacing:-.047em;text-wrap:balance;
   -webkit-mask-image:linear-gradient(180deg,#000 calc(var(--i)*160% - 60%),transparent calc(var(--i)*160% - 5%));mask-image:linear-gradient(180deg,#000 calc(var(--i)*160% - 60%),transparent calc(var(--i)*160% - 5%));
   translate:0 calc((1 - var(--i))*.32em + var(--o)*-.25em);opacity:calc(1 - var(--o));filter:blur(calc(var(--o)*12px))}
 .beat .small{right:var(--pad);width:min(19vw,300px);font-size:clamp(16px,1.15vw,19px);line-height:1.4;color:var(--soft);text-wrap:pretty;
@@ -357,7 +357,7 @@ html[data-theme=paper] .clip .v{box-shadow:0 30px 60px -30px #17140f66}
 #gate{position:fixed;inset:0;z-index:30;display:grid;place-content:center;justify-items:center;text-align:center;gap:26px;background:radial-gradient(60% 60% at 50% 55%,#0d0f14,#04060a);color:var(--ink);padding:24px;transition:opacity .9s var(--ease),visibility 0s .9s}
 #gate[hidden]{display:grid;opacity:0;visibility:hidden;pointer-events:none}
 #gate .who{font:600 13px/1 "Mona Sans",sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--soft)}
-#gate #gt{font:500 clamp(30px,3.6vw,58px)/1.05 "Mona Sans",sans-serif;letter-spacing:-.045em;text-wrap:balance}
+#gate #gt{font:600 clamp(30px,3.6vw,58px)/1.05 "Mona Sans",sans-serif;letter-spacing:-.045em;text-wrap:balance}
 #gate #gt span{color:var(--soft)}
 #gate .go2{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:14px 22px}
 #withsnd{background:var(--ink);color:#14100a;gap:12px;padding:0 26px;min-height:56px}
@@ -420,7 +420,7 @@ header nav .bar{background:var(--acc)}
 </style>
 </head>
 <body>
-<canvas id="film" aria-hidden="true"></canvas><div id="glass" aria-hidden="true"></div><div id="grade" aria-hidden="true"></div><div id="cover" aria-hidden="true"></div>
+<canvas id="film" aria-hidden="true"></canvas><div id="glass" aria-hidden="true"></div><div id="cover" aria-hidden="true"></div>
 <div id="gate" role="dialog" aria-modal="true" aria-labelledby="gt" hidden><p class="who">Adarsh Agnihotri</p><p id="gt">Three apps on one rainy night.<br><span>Pip and Momo have a few things to say.</span></p><div class="go2"><button type="button" class="btn" id="withsnd"><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Enter with sound</button><button type="button" class="line" id="nosnd">Enter without sound</button></div></div>
 <aside id="look" aria-label="Look of the page"><p>Colour</p><button type="button" data-t="night" aria-label="Night" style="--a:#0a0b0e;--b:#ffb35c"></button><button type="button" data-t="paper" aria-label="Paper (dawn)" style="--a:#f3ede3;--b:#c9562c"></button><button type="button" data-t="dusk" aria-label="Dusk blue" style="--a:#0d1428;--b:#8fb4ff"></button><button type="button" data-t="clay" aria-label="Clay" style="--a:#211813;--b:#ff8a5c"></button><button type="button" data-t="moss" aria-label="Moss" style="--a:#0f1712;--b:#b8e07a"></button><span class="sep"></span><button type="button" id="snd" aria-pressed="false" aria-label="Sound" title="Sound (M)"><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button></aside>
 <header><a class="brand" href="#top">Adarsh Agnihotri</a><nav aria-label="Main"><a href="#bhavishya">Bhavishya</a><a href="#shield">Shield</a><a href="#hopper">Hopper</a><a href="#watch">Watch</a><a href="#try">Get the apps</a><span class="bar" aria-hidden="true"></span></nav></header>
