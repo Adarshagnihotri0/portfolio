@@ -226,7 +226,7 @@ export function makeFilm(canvas) {
   const SW = LW - .13, SH = SW / 1.6;
   const lsMat = screenShader(tex('m1.webp'));
   /* m5 to m8 are from an older reel (Walled): the catch in ChatGPT, the note about what was held back, Claude waiting for a yes, and the ladder by the Claude window. They follow the scroll. */
-  const macClips = deck([...['m1', 'm2', 'm3'].map(n => video(n + (small ? 's' : '') + '.mp4', n !== 'm3')), ...['m5', 'm8', 'm6', 'm7'].map(n => Object.assign(video(n + '.mp4', false), { scrub: true }))], lsMat);
+  const macClips = deck([...['m1', 'm2', 'm3'].map(n => video(n + (small ? 's' : '') + '.mp4', n !== 'm3')), ...['m5', 'm9', 'm6', 'm7'].map(n => Object.assign(video(n + '.mp4', false), { scrub: true }))], lsMat);
   const ls = new Mesh(flat(SW, SH, .03), lsMat); ls.position.set(0, .965, .0255); hinge.add(lid, bez, ls);
 
   /* where the screen is, once the lid is open: the Mac chapter's camera is written in screen units */
@@ -296,7 +296,7 @@ export function makeFilm(canvas) {
   function setType() {
     for (const q of SAY) {
       if (!q.t) q.t = q.w.map(x => word(x, q.c)); else q.t.forEach(w => w.draw());
-      if (q.k === 'gap') { const [l, r2] = q.t, E = Math.min(1.5, (TW - GAP) / (l.em + r2.em)); put(l, -GAP / 2 - l.em * E, .5, -.55, E); put(r2, GAP / 2, .5, -.55, E); tuck(l, 1); tuck(r2, -1); q.mid = (r2.em - l.em) * E / 2; }
+      if (q.k === 'gap') { const [l, r2] = q.t, E = Math.min(1.5, (TW - GAP) / (l.em + r2.em)); put(l, -GAP / 2 - l.em * E, .5, -.55, E); put(r2, GAP / 2, .5, -.55, E); tuck(l, 1); tuck(r2, -1); l.bx = l.m.position.x; r2.bx = r2.m.position.x; l.m.userData.s0 = l.m.scale.clone(); r2.m.userData.s0 = r2.m.scale.clone(); q.mid = (r2.em - l.em) * E / 2; }
       else { const E = Math.min(q.max, ...q.t.map(w => q.W / w.em)); q.t.forEach((w, i) => put(w, q.x - w.em * E / 2, q.y + (q.t.length - 1 - i) * E * .8, q.z, E)); }
     }
   }
@@ -341,7 +341,7 @@ export function makeFilm(canvas) {
     MB(3.92, -.9, .06, 4.05, 0), MB(4.13, -.96, .06, 3.88, 0),       // text left: screen starts at 37%
     MB(4.29, .23, -.5, 3.05, 0), MB(4.47, .25, -.51, 2.88, 0),       // text below: Pip and the line about him
     MB(4.62, -.9, .06, 4.05, 0), MB(4.8, -.96, .06, 3.88, 0),         // text left: the catch in ChatGPT
-    MB(4.95, -.5, .1, 5.0, 0), MB(5.13, -.52, .12, 4.8, 0),           // whole screen: the note about what was held back
+    MB(4.95, 0, -.44, 6.0, 0), MB(5.13, 0, -.45, 5.75, 0),           // whole screen: the note about what was held back
     MB(5.28, -.5, .1, 5.0, 0), MB(5.5, -.52, .12, 4.8, 0),            // whole screen: Claude waits for a yes
     MB(5.61, 0, -.35, 4.45, 0), MB(5.85, .05, -.37, 4.18, 0),         // text below: the ladder at the right edge
     { t: S(2.82), p: V(3.62, 1.5, 4.9), l: V(4.62, .92, -.3), s: .19 },
@@ -386,7 +386,7 @@ export function makeFilm(canvas) {
 
   /* Pip's and Momo's sounds land on the frame where they happen in each recording, only when scrolling forward */
   const CUES = {
-    pip: [[.05, 'pip:hello']], m3: [[.55, 'pip:tink'], [.6, 'pip:alert']], m4: [[.15, 'pip:boop'], [.25, 'pip:info']], m5: [[.08, 'pip:knock']],
+    pip: [[.05, 'pip:hello']], m3: [[.55, 'pip:tink'], [.6, 'pip:alert']], m4: [[.04, 'pip:boop'], [.1, 'pip:info']], m5: [[.08, 'pip:knock']],
     m6: [[.22, 'pip:rattle'], [.3, 'pip:rattle'], [.42, 'pip:clack'], [.52, 'pip:tink'], [.57, 'pip:tink'], [.62, 'pip:tink'], [.7, 'pip:clatter'], [.77, 'pip:bonk'], [.9, 'pip:grumble']],
     p0: [[.03, 'momo:hello'], [.33, 'momo:pop']], p1: [[.04, 'momo:boing'], [.6, 'momo:pop']], p2: [[.1, 'momo:whoosh'], [.45, 'momo:pop'], [.68, 'pip:tink']], p3: [[.05, 'momo:giggle']]
   };
@@ -432,8 +432,8 @@ export function makeFilm(canvas) {
 
     const oq = clamp((clock - Math.max(fontsAt, ready + 1.1)) / 2.1), open0 = still ? 1 : (1 - Math.pow(1 - oq, 4)) * (ready ? 1 : 0);
     SAY.forEach((q, i) => {
-      const m = (i ? ease(clamp((o - q.a + .06) / .06)) : open0) * ease(clamp((q.b + .05 - o) / .05)), on = m > .002 && !tall && !override, fade = Math.pow(m, .8);
-      q.t.forEach((w, j) => { w.m.visible = on; if (w.r) { w.r.visible = on; w.r.material.uniforms.o.value = .13 * fade; } if (!on) return; const u = w.m.material.uniforms; u.o.value = fade; if (q.k === 'gap') u.sx.value = (j ? m - 1 : 1 - m) * u.k.value; else u.sy.value = clamp(m * 1.35 - j * .35) - 1; if (w.r) { w.r.scale.copy(w.m.scale); w.r.position.copy(w.m.position); } });
+      const m = (i ? ease(clamp((o - q.a + .1) / .1)) : open0) * ease(clamp((q.b + .075 - o) / .075)), on = m > .002 && !tall && !override, fade = Math.pow(m, .8);
+      q.t.forEach((w, j) => { w.m.visible = on; if (w.r) { w.r.visible = on; w.r.material.uniforms.o.value = .13 * fade; } if (!on) return; const u = w.m.material.uniforms; u.o.value = fade; if (q.k === 'gap') { u.sx.value = (j ? m - 1 : 1 - m) * u.k.value; /* the two halves keep drifting apart as you scroll, so the line is never frozen */ const hp = Math.max(-.6, Math.min(1.6, (o - q.a) / (q.b - q.a))); w.m.position.x = w.bx + (j ? 1 : -1) * hp * .1; const sc = w.m.userData.s0 || (w.m.userData.s0 = w.m.scale.clone()); w.m.scale.copy(sc).multiplyScalar(1 + hp * .025); } else u.sy.value = clamp(m * 1.35 - j * .35) - 1; if (w.r) { w.r.scale.copy(w.m.scale); w.r.position.copy(w.m.position); } });
     });
 
     const open = ease(clamp((o - 2.12) / .36)); hinge.rotation.x = MathUtils.lerp(Math.PI / 2, -.2, open); uHinge.rotation.x = hinge.rotation.x;

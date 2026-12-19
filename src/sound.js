@@ -1,6 +1,6 @@
 /* Rain at the window, a far-off city, Pip's and Momo's own sounds and quiet interface ticks. Off until someone asks for it. */
 import { media as M } from './util.js';
-let ctx, master, city, on = false;
+let ctx, master, city, rg, on = false;
 
 function noise(seconds, brown) {
   const n = ctx.sampleRate * seconds, b = ctx.createBuffer(2, n, ctx.sampleRate);
@@ -19,29 +19,24 @@ function build() {
   master = gain(0); master.connect(ctx.destination);
   const far = noise(9, true), f1 = filter('lowpass', 240); city = gain(.2);
   far.connect(f1).connect(city).connect(master); far.start();
-  const r = ctx.createBufferSource(); r.buffer = rainLoop(9); r.loop = true;
-  const warm = filter('lowpass', 5200, .4), body = filter('highshelf', 2400), rg = gain(.55); body.gain.value = -5;
-  r.connect(warm).connect(body).connect(rg).connect(master); r.start();
-  /* the shower comes and goes a little, like wind pushing it at the window */
-  const gust = ctx.createOscillator(), gd = gain(.12); gust.frequency.value = .07; gust.connect(gd).connect(rg.gain); gust.start();
+  /* the rain is a real recording (Mixkit, light rain loop), looped with a soft crossfade so the seam can't be heard */
+  rg = gain(0); const warm = filter('lowpass', 9000); rg.connect(warm).connect(master);
+  fetch(M('rain.mp3')).then(r => r.arrayBuffer()).then(a => ctx.decodeAudioData(a)).then(buf => {
+    const src = ctx.createBufferSource(); src.buffer = seamless(buf); src.loop = true; src.connect(rg); src.start();
+    rg.gain.setTargetAtTime(.85, ctx.currentTime, 1.2);
+    const gust = ctx.createOscillator(), gd = gain(.1); gust.frequency.value = .06; gust.connect(gd).connect(rg.gain); gust.start();
+  }).catch(() => { });
   loadMomo();
 }
-/* rain heard from inside: a soft roar and a fine crackle of drops landing on glass, each one a tiny decaying burst */
-function rainLoop(sec) {
-  const sr = ctx.sampleRate, n = Math.floor(sr * sec), b = ctx.createBuffer(2, n, sr);
-  for (let c = 0; c < 2; c++) {
-    const d = b.getChannelData(c); let b0 = 0, b1 = 0, b2 = 0, lo = 0;
-    for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; b0 = .99765 * b0 + w * .099; b1 = .963 * b1 + w * .2965; b2 = .57 * b2 + w * 1.0526; lo += (b0 + b1 + b2 + w * .1848 - lo) * .18; d[i] = lo * .05; }
-    const drops = Math.floor(sec * 900);
-    for (let k = 0; k < drops; k++) {
-      const at = Math.floor(Math.random() * n), big = Math.random() < .04, amp = (big ? .16 : .045) * (.25 + Math.pow(Math.random(), 2.2)), len = Math.floor(sr * (big ? .012 : .0035) * (.5 + Math.random()));
-      const tone = .25 + Math.random() * .6; let y = 0, prev = 0;
-      for (let j = 0; j < len; j++) { const w = Math.random() * 2 - 1; y += (w - y) * tone; const v = (y - prev) * Math.exp(-j / (len * .22)); prev = y; d[(at + j) % n] += v * amp; }
-    }
-    let m = 0; for (let i = 0; i < n; i++) m = Math.max(m, Math.abs(d[i])); for (let i = 0; i < n; i++) d[i] *= .7 / m;
-    const f = Math.floor(sr * .3); for (let i = 0; i < f; i++) { const k = i / f; d[i] = d[i] * k + d[n - f + i] * (1 - k); }
+/* a loop with its tail faded into its head; the first and last bits (encoder padding) are dropped */
+function seamless(buf) {
+  const sr = buf.sampleRate, cut = Math.floor(sr * .06), f = Math.floor(sr * .8), n = buf.length - 2 * cut - f, out = ctx.createBuffer(buf.numberOfChannels, n, sr);
+  for (let c = 0; c < buf.numberOfChannels; c++) {
+    const d = buf.getChannelData(c), o = out.getChannelData(c);
+    for (let i = 0; i < n; i++) o[i] = d[cut + i];
+    for (let i = 0; i < f; i++) { const k = i / f; o[i] = d[cut + i] * Math.sqrt(k) + d[cut + n + i] * Math.sqrt(1 - k); }
   }
-  return b;
+  return out;
 }
 /* Momo, Bhavishya's buddy: his own recorded sounds from the app */
 const momoBank = {};
