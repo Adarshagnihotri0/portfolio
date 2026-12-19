@@ -23,8 +23,8 @@ function build() {
   rg = gain(0); const warm = filter('lowpass', 9000); rg.connect(warm).connect(master);
   fetch(M('rain.mp3')).then(r => r.arrayBuffer()).then(a => ctx.decodeAudioData(a)).then(buf => {
     const src = ctx.createBufferSource(); src.buffer = seamless(buf); src.loop = true; src.connect(rg); src.start();
-    rg.gain.setTargetAtTime(.85, ctx.currentTime, 1.2);
-    const gust = ctx.createOscillator(), gd = gain(.1); gust.frequency.value = .06; gust.connect(gd).connect(rg.gain); gust.start();
+    rg.gain.setTargetAtTime(.6, ctx.currentTime, 1.2);
+    const gust = ctx.createOscillator(), gd = gain(.07); gust.frequency.value = .06; gust.connect(gd).connect(rg.gain); gust.start();
   }).catch(() => { });
   loadMomo();
 }
