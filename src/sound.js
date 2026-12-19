@@ -1,4 +1,5 @@
-/* A far-off city hum and the small interface sounds, made in the browser. Off until someone asks for it. */
+/* Rain at the window, a far-off city, Pip's and Momo's own sounds and quiet interface ticks. Off until someone asks for it. */
+import { media as M } from './util.js';
 let ctx, master, city, on = false;
 
 function noise(seconds, brown) {
@@ -16,8 +17,45 @@ const gain = v => { const g = ctx.createGain(); g.gain.value = v; return g; };
 function build() {
   ctx = new (window.AudioContext || window.webkitAudioContext)();
   master = gain(0); master.connect(ctx.destination);
-  const far = noise(9, true), f1 = filter('lowpass', 240); city = gain(.34);
+  const far = noise(9, true), f1 = filter('lowpass', 240); city = gain(.2);
   far.connect(f1).connect(city).connect(master); far.start();
+  const r = ctx.createBufferSource(); r.buffer = rainLoop(9); r.loop = true;
+  const warm = filter('lowpass', 5200, .4), body = filter('highshelf', 2400), rg = gain(.55); body.gain.value = -5;
+  r.connect(warm).connect(body).connect(rg).connect(master); r.start();
+  /* the shower comes and goes a little, like wind pushing it at the window */
+  const gust = ctx.createOscillator(), gd = gain(.12); gust.frequency.value = .07; gust.connect(gd).connect(rg.gain); gust.start();
+  loadMomo();
+}
+/* rain heard from inside: a soft roar and a fine crackle of drops landing on glass, each one a tiny decaying burst */
+function rainLoop(sec) {
+  const sr = ctx.sampleRate, n = Math.floor(sr * sec), b = ctx.createBuffer(2, n, sr);
+  for (let c = 0; c < 2; c++) {
+    const d = b.getChannelData(c); let b0 = 0, b1 = 0, b2 = 0, lo = 0;
+    for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; b0 = .99765 * b0 + w * .099; b1 = .963 * b1 + w * .2965; b2 = .57 * b2 + w * 1.0526; lo += (b0 + b1 + b2 + w * .1848 - lo) * .18; d[i] = lo * .05; }
+    const drops = Math.floor(sec * 900);
+    for (let k = 0; k < drops; k++) {
+      const at = Math.floor(Math.random() * n), big = Math.random() < .04, amp = (big ? .16 : .045) * (.25 + Math.pow(Math.random(), 2.2)), len = Math.floor(sr * (big ? .012 : .0035) * (.5 + Math.random()));
+      const tone = .25 + Math.random() * .6; let y = 0, prev = 0;
+      for (let j = 0; j < len; j++) { const w = Math.random() * 2 - 1; y += (w - y) * tone; const v = (y - prev) * Math.exp(-j / (len * .22)); prev = y; d[(at + j) % n] += v * amp; }
+    }
+    let m = 0; for (let i = 0; i < n; i++) m = Math.max(m, Math.abs(d[i])); for (let i = 0; i < n; i++) d[i] *= .7 / m;
+    const f = Math.floor(sr * .3); for (let i = 0; i < f; i++) { const k = i / f; d[i] = d[i] * k + d[n - f + i] * (1 - k); }
+  }
+  return b;
+}
+/* Momo, Bhavishya's buddy: his own recorded sounds from the app */
+const momoBank = {};
+function loadMomo() { for (const n of ['hello', 'pop', 'boing', 'whoosh', 'giggle', 'thud', 'yawn', 'dizzy']) fetch(M('momo/' + n + '.mp3')).then(r => r.arrayBuffer()).then(a => ctx.decodeAudioData(a)).then(x => { momoBank[n] = x; }).catch(() => { }); }
+function momo(n, vol = .5) { if (!on || !ctx || !momoBank[n]) return; const s = ctx.createBufferSource(), g = gain(vol); s.buffer = momoBank[n]; s.connect(g).connect(master); s.start(); }
+/* small, quiet interface sounds: a tick under the finger, a soft wooden notch as each line of the film arrives */
+let lastUi = 0;
+function ui(kind) {
+  if (!on || !ctx) return; const now = ctx.currentTime; if (kind === 'hover' && now - lastUi < .07) return; lastUi = now;
+  const o = ctx.createOscillator(), g = gain(0), t = now + .005, f = kind === 'notch' ? 300 : kind === 'card' ? 520 : 1900;
+  o.type = kind === 'hover' ? 'sine' : 'triangle'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * (kind === 'notch' ? .78 : .86), t + .05);
+  const v = kind === 'hover' ? .012 : kind === 'notch' ? .05 : .035, len = kind === 'notch' ? .12 : .05;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+  const lp = filter('lowpass', kind === 'notch' ? 1200 : 4000); o.connect(g).connect(lp).connect(master); o.start(t); o.stop(t + len + .02);
 }
 function blip(f, len, vol, to = f * .7) {
   if (!on || !ctx) return; const o = ctx.createOscillator(), g = gain(0), t = ctx.currentTime, p = ctx.createStereoPanner ? ctx.createStereoPanner() : gain(1);
@@ -61,7 +99,7 @@ function pip(kind) {
 export const sound = {
   toggle() { if (!ctx) build(); on = !on; ctx.resume(); master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, on ? .6 : .15); return on; },
   power(v) { if (ctx) city.gain.setTargetAtTime(v ? .34 : .03, ctx.currentTime, v ? .8 : .25); },
-  pip, send() { pip('info'); }, hop() { blip(700, .12, .035, 900); },
+  pip, momo, ui, send() { pip('info'); }, hop() { blip(700, .12, .035, 900); },
   done() { pip('ok'); }, stop() { pip('alert'); }, warn() { pip('warn'); }, tick() { pip('pop'); }
 };
 document.addEventListener('visibilitychange', () => { if (ctx && on) document.hidden ? ctx.suspend() : ctx.resume(); });

@@ -11,7 +11,7 @@ let film = null;
 try { film = makeFilm($('#film')); } catch (e) { console.warn('3D is off:', e.message); root.classList.add('flat'); }
 
 /* ---------- one loop: smooth scroll, then the film, then the words ---------- */
-const lenis = still || touch || !film ? null : new Lenis({ autoRaf: false, lerp: .09, wheelMultiplier: .9, syncTouch: false });
+const lenis = still || touch || !film ? null : new Lenis({ autoRaf: false, lerp: .075, wheelMultiplier: .85, syncTouch: false });
 const ch = [['#top', 0, .75], ['#bhavishya', .75, 2.1], ['#shield', 2.1, 2.68], ['#mac', 2.68, MAC1], ['#demo', MAC1, S(3.95)], ['#hopper', S(3.95), S(5.35)]].map(([s, a, b]) => ({ el: $(s), a, b, top: 0, h: 0 }));
 const say = { top: $('#top .foot'), bhavishya: $('#bhavishya .say'), demo: $('#demo .say'), hopper: $('#hopper .say') };
 const beats = $$('#beats .beat').map(el => ({ el, a: +el.dataset.a, b: +el.dataset.b, i: -1, j: -1, o: -1, live: false }));
@@ -43,12 +43,14 @@ const filmT = y => { let T = 0; for (const c of ch) if (y >= c.top - 1) T = c.a 
 const set = (el, k, v) => { el.style.setProperty(k, v.toFixed(3)); };
 const op = (el, v) => { if (!el) return; const s = v.toFixed(3); if (el._o === s) return; el._o = s; el.style.opacity = s; el.style.pointerEvents = v < .4 ? 'none' : ''; };
 
+let lastNotch = -1, lastNotchT = 0;
 function words(T) {
+  const prevT = lastNotchT; lastNotchT = T; if (Math.abs(T - prevT) > .3) lastNotchT = T;
   for (const b of beats) {
     const len = b.b - b.a, wi = Math.min(.07, len * .32), wo = Math.min(.04, len * .17);
     const i = still ? (T >= b.a && T < b.b ? 1 : 0) : ramp(T, b.a, b.a + wi), j = still ? i : ramp(T, b.a + wi * .45, b.a + wi * 1.25), o = still ? (T >= b.b ? 1 : 0) : ramp(T, b.b - wo, b.b);
     const live = i > .001 && o < .999;
-    if (live !== b.live) { b.live = live; b.el.classList.toggle('live', live); }
+    if (live !== b.live) { b.live = live; b.el.classList.toggle('live', live); if (live && T > lastNotch + .05 && Math.abs(T - prevT) < .3) sound.ui('notch'); if (live) lastNotch = T; }
     if (!live) continue;
     if (Math.abs(i - b.i) > .002) { b.i = i; set(b.el, '--i', i); }
     if (Math.abs(j - b.j) > .002) { b.j = j; set(b.el, '--j', j); }
@@ -87,7 +89,7 @@ function caption(c) {
   ttlT = setTimeout(() => { set(); ttl.classList.remove('out'); ttl.classList.add('in'); void ttl.offsetWidth; ttl.classList.remove('in'); }, 260);
 }
 function pickCard(i) {
-  if (i === reel.on) return; reel.on = i; bigN.textContent = String(i + 1).padStart(2, '0');
+  if (i === reel.on) return; if (reel.on >= 0) sound.ui('card'); reel.on = i; bigN.textContent = String(i + 1).padStart(2, '0');
   cards.forEach((c, k) => {
     const v = c.querySelector('video'), near = Math.abs(k - i) <= 1; c.classList.toggle('on', k === i);
     if (near && !v.src) { v.src = M(v.dataset.src); v.preload = 'auto'; }
@@ -183,13 +185,15 @@ guard({ caught: () => film && film.flash() });
 /* ---------- sound, off until asked ---------- */
 const sndB = $('#snd'), flip = () => { const on = sound.toggle(); sndB.setAttribute('aria-pressed', on); return on; };
 sndB.onclick = flip;
-addEventListener('pip', e => sound.pip(e.detail));
+addEventListener('cue', e => { const [who, n] = e.detail.split(':'); who === 'momo' ? sound.momo(n) : sound.pip(n); });
+/* a quiet tick under the pointer on anything you can press */
+if (!touch) document.addEventListener('pointerover', e => { const b = e.target.closest && e.target.closest('.btn,.badge.go,.line,.thing,.arrow,#look button,header nav a'); if (b && b !== document._hov) { document._hov = b; sound.ui('hover'); } else if (!b) document._hov = null; });
 addEventListener('keydown', e => { if ((e.key === 'm' || e.key === 'M') && !e.metaKey && !e.ctrlKey && !/INPUT|TEXTAREA/.test(document.activeElement.tagName) && root.classList.contains('ready')) flip(); });
 /* ---------- colour: five looks to compare, remembered on this browser ---------- */
 const looks = $$('#look [data-t]');
 const setLook = t => { root.dataset.theme = t; looks.forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t)); try { localStorage.setItem('look', t); } catch (e) { } };
 let saved = 'night'; try { saved = localStorage.getItem('look') || 'night'; } catch (e) { }
-setLook(saved); looks.forEach(b => b.onclick = () => setLook(b.dataset.t));
+setLook(saved); looks.forEach(b => b.onclick = () => { setLook(b.dataset.t); sound.pip('pop'); });
 
 /* ---------- buttons lean towards the cursor and press in ---------- */
 if (!touch && !still) for (const b of $$('.btn,.badge.go,.line')) {
